@@ -104,7 +104,7 @@ jq -r --slurpfile choices "$choices" '
   $choices[0] as $c | .url as $url | .places as $p
   | (reduce ($p[] | .[3] // [] | .[]) as $i ({}; .[$i | tostring] += 1)) as $used
   | ($p | to_entries | map(.key as $i | .value | {name: .[0], group: .[2], uses: (.[3] // [] | length), used: ($used[$i | tostring] // 0),
-      label: (.[5] // .[0]), url: (.[4] // (.[0] | @uri) as $n | $url | sub("\\{name\\}"; $n))})) as $all
+      label: (.[5] // .[0]), url: (.[4] // ((.[0] | @uri) as $n | $url | sub("\\{name\\}"; $n)))})) as $all
   | "      <details class=\"all\">",
     "        <summary>All \($p | length) projects</summary>",
     (($c.groups // []) + [{id: "", title: $c.rest}] | .[] | .id as $id | .title as $title | $all | map(select(.group == $id)) | select(length > 0)
