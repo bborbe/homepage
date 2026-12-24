@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Benjamin Borbe</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Software engineer in Wiesbaden, Germany. I build tools for AI agents and games for humans.">
+<meta name="theme-color" content="#030710" media="(prefers-color-scheme:dark)">
+<meta name="theme-color" content="#dbe7f0" media="(prefers-color-scheme:light)">
+<script src="theme.js"></script>
+<meta property="og:type" content="website">
+<meta property="og:title" content="Benjamin Borbe">
+<meta property="og:description" content="Software engineer in Wiesbaden, Germany.">
+<meta property="og:url" content="https://benjamin-borbe.de/">
+<meta property="og:image" content="https://benjamin-borbe.de/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A planet at night with glowing cities and a blue rim of atmosphere">
+<link rel="canonical" href="https://benjamin-borbe.de/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='g' cx='36%25' cy='34%25' r='72%25'%3E%3Cstop offset='0' stop-color='%233a78b8'/%3E%3Cstop offset='.6' stop-color='%23183a63'/%3E%3Cstop offset='1' stop-color='%2309121f'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='32' cy='32' r='29' fill='none' stroke='%235fbcff' stroke-opacity='.45' stroke-width='5'/%3E%3Ccircle cx='32' cy='32' r='25' fill='url(%23g)'/%3E%3Ccircle cx='32' cy='32' r='25' fill='none' stroke='%235fbcff' stroke-width='2.5'/%3E%3Ccircle cx='24' cy='26' r='2' fill='%23ffb866'/%3E%3Ccircle cx='38' cy='36' r='1.6' fill='%23ffb866'/%3E%3Ccircle cx='30' cy='42' r='1.3' fill='%23ffb866'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/archivo-wide.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="moon.css">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<aside id="theme" aria-label="Appearance"><fieldset>
+  <legend>Appearance</legend>
+  <label><input type="radio" name="theme" value="system" autocomplete="off" checked><span>System</span></label>
+  <label><input type="radio" name="theme" value="light" autocomplete="off"><span>Light</span></label>
+  <label><input type="radio" name="theme" value="dark" autocomplete="off"><span>Dark</span></label>
+</fieldset></aside>
+<div class="sky">
+  <canvas id="planet" aria-hidden="true"></canvas>
+</div>
+<main>
+  <!-- the label of a city: the list of projects says the same, so screen readers skip it -->
+  <div id="caption" hidden aria-hidden="true"><div>
+    <a id="city" tabindex="-1"><b></b><span class="note"></span><span class="in"></span><span class="out"></span></a>
+    <button type="button" id="share" tabindex="-1">Copy link</button>
+  </div></div>
+  <div class="hero">
+    <header>
+      <h1>Benjamin Borbe</h1>
+      <p class="role">Software engineer in Wiesbaden, Germany.<br>
+      <b>I build tools for AI agents and games for humans.</b></p>
+    </header>
+    <div class="foot">
+      <ul class="links">
+        <li><a href="https://github.com/bborbe"><b>GitHub</b><span>code and projects</span></a></li>
+        <li><a href="https://www.linkedin.com/in/benjamin-borbe-12198a14/"><b>LinkedIn</b><span>work</span></a></li>
+        <li><a href="https://500px.com/p/ben"><b>500px</b><span>photography</span></a></li>
+        <li><a href="https://bborbe.github.io/games/"><b>Games</b><span>play in the browser</span></a></li>
+      </ul>
+      <div class="guide" id="guide" hidden>
+        <p>Every <span id="what">city</span> is one of my repositories. Lines show which ones use each other. Drag to turn, click to visit.</p>
+        <div id="controls"><button type="button" id="other">New planet</button><button type="button" id="pause">Pause</button><span id="world" role="status"></span></div>
+      </div>
+    </div>
+  </div>
+  <section>
+    <div>
+      <h2>Open source</h2>
+      <p class="lead">Go, Kubernetes, and tools that help people and AI agents work together.</p>
+      <ul class="rows">
+        <li><a href="https://github.com/bborbe/agent" data-city="agent"><h3>agent</h3><p>Kafka events start Kubernetes jobs that run AI agents.</p></a></li>
+        <li><a href="https://github.com/bborbe/dark-factory" data-city="dark-factory"><h3>dark-factory</h3><p>Prompts go in, commits come out, each one run in its own Docker container.</p></a></li>
+        <li><a href="https://github.com/bborbe/claude-supervisor" data-city="claude-supervisor"><h3>claude-supervisor</h3><p>One manager session keeps many Claude Code workers going.</p></a>
+          <p class="proof"><a href="https://github.com/bborbe/claude-supervisor/blob/master/docs/permission-allowlist.md">Who may answer an AI worker's permission request</a></p></li>
+        <li><a href="https://github.com/bborbe/kafka-log-verify" data-city="kafka-log-verify"><h3>kafka-log-verify</h3><p>Checks Kafka log segments and repairs single-byte corruption.</p></a></li>
+        <li><a href="https://github.com/bborbe/git-rest" data-city="git-rest"><h3>git-rest</h3><p>Read and write files in a Git repository over a small REST API.</p></a></li>
+      </ul>
+      <!-- all projects: written by tools/update-repos.sh -->
+      <details class="all">
+        <summary>All 228 projects</summary>
+        <h3>AI agents</h3>
+        <ul>
+<li><a href="https://github.com/bborbe/a2a-worker-controller" data-city="a2a-worker-controller">a2a-worker-controller</a> <small>uses 10</small></li>
+<li><a href="https://github.com/bborbe/agent" data-city="agent">agent</a> <small>used by 24, uses 10</small></li>
+<li><a href="https://github.com/bborbe/agent-claude" data-city="agent-claude">agent-claude</a> <small>uses 11</small></li>
+<li><a href="https://github.com/bborbe/agent-code" data-city="agent-code">agent-code</a> <small>uses 8</small></li>
+<li><a href="https://github.com/bborbe/agent-gemini" data-city="agent-gemini">agent-gemini</a> <small>uses 8</small></li>
+<li><a href="https://github.com/bborbe/agent-pi" data-city="agent-pi">agent-pi</a> <small>uses 8</small></li>
+<li><a href="https://github.com/bborbe/agent-sentry-issue-analyzer" data-city="agent-sentry-issue-analyzer">agent-sentry-issue-analyzer</a> <small>uses 13</small></li>
+<li><a href="https://github.com/bborbe/agent-task-controller" data-city="agent-task-controller">agent-task-controller</a> <small>uses 17</small></li>
+<li><a href="https://github.com/bborbe/agent-task-executor" data-city="agent-task-executor">agent-task-executor</a> <small>used by 1, uses 15</small></li>
+<li><a href="https://github.com/bborbe/ai-assistant" data-city="ai-assistant">ai-assistant</a></li>
+<li><a href="https://github.com/bborbe/attention-controller" data-city="attention-controller">attention-controller</a> <small>used by 1, uses 13</small></li>
+<li><a href="https://github.com/bborbe/claude-code-router" data-city="claude-code-router">claude-code-router</a> <small>uses 7</small></li>
+<li><a href="https://github.com/bborbe/claude-supervisor" data-city="claude-supervisor">claude-supervisor</a> <small>uses 6</small></li>
+<li><a href="https://github.com/bborbe/claude-yolo" data-city="claude-yolo">claude-yolo</a></li>
+<li><a href="https://github.com/bborbe/claude-yolo-config" data-city="claude-yolo-config">claude-yolo-config</a></li>
+<li><a href="https://github.com/bborbe/coding" data-city="coding">coding</a></li>
+<li><a href="https://github.com/bborbe/dark-factory" data-city="dark-factory">dark-factory</a> <small>used by 1, uses 7</small></li>
+<li><a href="https://github.com/bborbe/defect-diagnoser-agent" data-city="defect-diagnoser-agent">defect-diagnoser-agent</a> <small>uses 8</small></li>
+<li><a href="https://github.com/bborbe/distill" data-city="distill">distill</a> <small>uses 1</small></li>
+<li><a href="https://github.com/bborbe/huddle" data-city="huddle">huddle</a></li>
+<li><a href="https://github.com/bborbe/openclaw-docker" data-city="openclaw-docker">openclaw-docker</a></li>
+<li><a href="https://github.com/bborbe/recurring-task-creator" data-city="recurring-task-creator">recurring-task-creator</a> <small>uses 12</small></li>
+<li><a href="https://github.com/bborbe/security-review-agent" data-city="security-review-agent">security-review-agent</a> <small>uses 10</small></li>
+<li><a href="https://github.com/bborbe/semantic-search" data-city="semantic-search">semantic-search</a></li>
+<li><a href="https://github.com/bborbe/task-watcher" data-city="task-watcher">task-watcher</a> <small>uses 7</small></li>
+<li><a href="https://github.com/bborbe/tts" data-city="tts">tts</a></li>
+        </ul>
+        <h3>Notes and vaults</h3>
+        <ul>
+<li><a href="https://github.com/bborbe/obsidian-lint" data-city="obsidian-lint">obsidian-lint</a> <small>uses 3</small></li>
+<li><a href="https://github.com/bborbe/obsidian-redirector" data-city="obsidian-redirector">obsidian-redirector</a> <small>uses 9</small></li>
+<li><a href="https://github.com/bborbe/vault-api" data-city="vault-api">vault-api</a> <small>uses 12</small></li>
+<li><a href="https://github.com/bborbe/vault-cli" data-city="vault-cli">vault-cli</a> <small>used by 20, uses 11</small></li>
+<li><a href="https://github.com/bborbe/vault-markdown" data-city="vault-markdown">vault-markdown</a> <small>used by 2, uses 1</small></li>
+<li><a href="https://github.com/bborbe/vault-ui" data-city="vault-ui">vault-ui</a> <small>uses 8</small></li>
+        </ul>
+        <h3>Git and GitHub</h3>
+        <ul>
+<li><a href="https://github.com/bborbe/git-ai-sync" data-city="git-ai-sync">git-ai-sync</a> <small>uses 1</small></li>
+<li><a href="https://github.com/bborbe/git-rest" data-city="git-rest">git-rest</a> <small>uses 7</small></li>
+<li><a href="https://github.com/bborbe/git-sync" data-city="git-sync">git-sync</a></li>
+<li><a href="https://github.com/bborbe/git-version-bumper" data-city="git-version-bumper">git-version-bumper</a></li>
+<li><a href="https://github.com/bborbe/github-build-watcher" data-city="github-build-watcher">github-build-watcher</a> <small>uses 13</small></li>
+<li><a href="https://github.com/bborbe/github-dark-factory-agent" data-city="github-dark-factory-agent">github-dark-factory-agent</a> <small>uses 11</small></li>
+<li><a href="https://github.com/bborbe/github-dark-factory-watcher" data-city="github-dark-factory-watcher">github-dark-factory-watcher</a> <small>uses 13</small></li>
+<li><a href="https://github.com/bborbe/github-pr-review-agent" data-city="github-pr-review-agent">github-pr-review-agent</a> <small>uses 13</small></li>
+<li><a href="https://github.com/bborbe/github-pr-watcher" data-city="github-pr-watcher">github-pr-watcher</a> <small>uses 16</small></li>
+<li><a href="https://github.com/bborbe/github-release-watcher" data-city="github-release-watcher">github-release-watcher</a> <small>uses 14</small></li>
+<li><a href="https://github.com/bborbe/github-releaser-agent" data-city="github-releaser-agent">github-releaser-agent</a> <small>uses 12</small></li>
+<li><a href="https://github.com/bborbe/github-update-go-agent" data-city="github-update-go-agent">github-update-go-agent</a> <small>uses 11</small></li>
+<li><a href="https://github.com/bborbe/github-update-go-watcher" data-city="github-update-go-watcher">github-update-go-watcher</a> <small>uses 16</small></li>
+<li><a href="https://github.com/bborbe/github-vuln-watcher" data-city="github-vuln-watcher">github-vuln-watcher</a> <small>uses 12</small></li>
+<li><a href="https://github.com/bborbe/go-version-watcher" data-city="go-version-watcher">go-version-watcher</a> <small>uses 10</small></li>
+<li><a href="https://github.com/bborbe/maintainer" data-city="maintainer">maintainer</a> <small>used by 12, uses 5</small></li>
+<li><a href="https://github.com/bborbe/pr-viewer" data-city="pr-viewer">pr-viewer</a></li>
+<li><a href="https://github.com/bborbe/updater" data-city="updater">updater</a></li>
+        </ul>
+        <h3>Kafka</h3>
+        <ul>
+<li><a href="https://github.com/bborbe/cqrs" data-city="cqrs">cqrs</a> <small>used by 33, uses 12</small></li>
+<li><a href="https://github.com/bborbe/eventbus" data-city="eventbus">eventbus</a></li>
+<li><a href="https://github.com/bborbe/kafka" data-city="kafka">kafka</a> <small>used by 40, uses 11</small></li>
+<li><a href="https://github.com/bborbe/kafka-accesslog-metrics" data-city="kafka-accesslog-metrics">kafka-accesslog-metrics</a></li>
+<li><a href="https://github.com/bborbe/kafka-atlassian-version-collector" data-city="kafka-atlassian-version-collector">kafka-atlassian-version-collector</a></li>
+<li><a href="https://github.com/bborbe/kafka-docker" data-city="kafka-docker">kafka-docker</a></li>
+<li><a href="https://github.com/bborbe/kafka-http-ingress" data-city="kafka-http-ingress">kafka-http-ingress</a></li>
+<li><a href="https://github.com/bborbe/kafka-installed-version-collector" data-city="kafka-installed-version-collector">kafka-installed-version-collector</a></li>
+<li><a href="https://github.com/bborbe/kafka-log-verify" data-city="kafka-log-verify">kafka-log-verify</a> <small>uses 1</small></li>
+<li><a href="https://github.com/bborbe/kafka-python" data-city="kafka-python">kafka-python</a></li>
+<li><a href="https://github.com/bborbe/kafka-regex-version-collector" data-city="kafka-regex-version-collector">kafka-regex-version-collector</a></li>
+<li><a href="https://github.com/bborbe/kafka-status" data-city="kafka-status">kafka-status</a></li>
+<li><a href="https://github.com/bborbe/kafka-topic-backup" data-city="kafka-topic-backup">kafka-topic-backup</a> <small>uses 9</small></li>
+<li><a href="https://github.com/bborbe/kafka-topic-mirror" data-city="kafka-topic-mirror">kafka-topic-mirror</a> <small>uses 8</small></li>
+<li><a href="https://github.com/bborbe/kafka-topic-purger" data-city="kafka-topic-purger">kafka-topic-purger</a> <small>uses 9</small></li>
+<li><a href="https://github.com/bborbe/kafka-topic-reader" data-city="kafka-topic-reader">kafka-topic-reader</a> <small>uses 8</small></li>
+<li><a href="https://github.com/bborbe/kafka-topic-resend" data-city="kafka-topic-resend">kafka-topic-resend</a> <small>uses 10</small></li>
+<li><a href="https://github.com/bborbe/kafka-update-available" data-city="kafka-update-available">kafka-update-available</a></li>
+<li><a href="https://github.com/bborbe/kafka-webhook" data-city="kafka-webhook">kafka-webhook</a></li>
+<li><a href="https://github.com/bborbe/mqtt-kafka-connector" data-city="mqtt-kafka-connector">mqtt-kafka-connector</a> <small>uses 4</small></li>
+<li><a href="https://github.com/bborbe/strimzi" data-city="strimzi">strimzi</a> <small>used by 1, uses 3</small></li>
+        </ul>
+        <h3>Kubernetes</h3>
+        <ul>
+<li><a href="https://github.com/bborbe/helm" data-city="helm">helm</a></li>
+<li><a href="https://github.com/bborbe/hostpath-provisioner" data-city="hostpath-provisioner">hostpath-provisioner</a></li>
+<li><a href="https://github.com/bborbe/k8s" data-city="k8s">k8s</a> <small>used by 10, uses 4</small></li>
+<li><a href="https://github.com/bborbe/k8s-apply" data-city="k8s-apply">k8s-apply</a> <small>uses 12</small></li>
+<li><a href="https://github.com/bborbe/k8s-pod-status" data-city="k8s-pod-status">k8s-pod-status</a> <small>uses 9</small></li>
+<li><a href="https://github.com/bborbe/k8s-secret-syncer" data-city="k8s-secret-syncer">k8s-secret-syncer</a> <small>uses 9</small></li>
+<li><a href="https://github.com/bborbe/kubernetes-cluster-fire" data-city="kubernetes-cluster-fire">kubernetes-cluster-fire</a></li>
+<li><a href="https://github.com/bborbe/kubernetes-cluster-netcup" data-city="kubernetes-cluster-netcup">kubernetes-cluster-netcup</a></li>
+<li><a href="https://github.com/bborbe/kubernetes-cluster-nuke" data-city="kubernetes-cluster-nuke">kubernetes-cluster-nuke</a></li>
+<li><a href="https://github.com/bborbe/kubernetes-cluster-sun" data-city="kubernetes-cluster-sun">kubernetes-cluster-sun</a></li>
+        </ul>
+        <h3>Go libraries</h3>
+        <ul>
+<li><a href="https://github.com/bborbe/argument" data-city="argument">argument</a> <small>used by 13, uses 2</small></li>
+<li><a href="https://github.com/bborbe/assert" data-city="assert">assert</a></li>
+<li><a href="https://github.com/bborbe/badgerkv" data-city="badgerkv">badgerkv</a> <small>used by 1, uses 3</small></li>
+<li><a href="https://github.com/bborbe/boltkv" data-city="boltkv">boltkv</a> <small>used by 9, uses 4</small></li>
+<li><a href="https://github.com/bborbe/collection" data-city="collection">collection</a> <small>used by 18, uses 2</small></li>
+<li><a href="https://github.com/bborbe/cron" data-city="cron">cron</a> <small>used by 5, uses 5</small></li>
+<li><a href="https://github.com/bborbe/crypto" data-city="crypto">crypto</a> <small>used by 1, uses 1</small></li>
+<li><a href="https://github.com/bborbe/errors" data-city="errors">errors</a> <small>used by 88</small></li>
+<li><a href="https://github.com/bborbe/flagenv" data-city="flagenv">flagenv</a> <small>used by 2</small></li>
+<li><a href="https://github.com/bborbe/http" data-city="http">http</a> <small>used by 52, uses 7</small></li>
+<li><a href="https://github.com/bborbe/http-old" data-city="http-old">http-old</a></li>
+<li><a href="https://github.com/bborbe/io" data-city="io">io</a> <small>used by 2</small></li>
+<li><a href="https://github.com/bborbe/kv" data-city="kv">kv</a> <small>used by 22, uses 4</small></li>
+<li><a href="https://github.com/bborbe/lock" data-city="lock">lock</a> <small>used by 1</small></li>
+<li><a href="https://github.com/bborbe/log" data-city="log">log</a> <small>used by 47, uses 1</small></li>
+<li><a href="https://github.com/bborbe/math" data-city="math">math</a> <small>used by 2, uses 1</small></li>
+<li><a href="https://github.com/bborbe/memorykv" data-city="memorykv">memorykv</a> <small>used by 3, uses 2</small></li>
+<li><a href="https://github.com/bborbe/metrics" data-city="metrics">metrics</a> <small>used by 21, uses 1</small></li>
+<li><a href="https://github.com/bborbe/notification" data-city="notification">notification</a> <small>used by 8, uses 14</small></li>
+<li><a href="https://github.com/bborbe/parse" data-city="parse">parse</a> <small>used by 7, uses 2</small></li>
+<li><a href="https://github.com/bborbe/run" data-city="run">run</a> <small>used by 54, uses 1</small></li>
+<li><a href="https://github.com/bborbe/sentry" data-city="sentry">sentry</a> <small>used by 58, uses 2</small></li>
+<li><a href="https://github.com/bborbe/server" data-city="server">server</a></li>
+<li><a href="https://github.com/bborbe/service" data-city="service">service</a> <small>used by 57, uses 5</small></li>
+<li><a href="https://github.com/bborbe/stringutil" data-city="stringutil">stringutil</a></li>
+<li><a href="https://github.com/bborbe/time" data-city="time">time</a> <small>used by 61, uses 4</small></li>
+<li><a href="https://github.com/bborbe/validation" data-city="validation">validation</a> <small>used by 25, uses 1</small></li>
+<li><a href="https://github.com/bborbe/version" data-city="version">version</a></li>
+        </ul>
+        <h3>Alerts and monitoring</h3>
+        <ul>
+<li><a href="https://github.com/bborbe/alert" data-city="alert">alert</a> <small>used by 1, uses 3</small></li>
+<li><a href="https://github.com/bborbe/alert-controller" data-city="alert-controller">alert-controller</a> <small>uses 11</small></li>
+<li><a href="https://github.com/bborbe/alertmanager-mcp" data-city="alertmanager-mcp">alertmanager-mcp</a></li>
+<li><a href="https://github.com/bborbe/disk-status" data-city="disk-status">disk-status</a> <small>uses 1</small></li>
+<li><a href="https://github.com/bborbe/jmx-memory" data-city="jmx-memory">jmx-memory</a></li>
+<li><a href="https://github.com/bborbe/monitoring" data-city="monitoring">monitoring</a></li>
+<li><a href="https://github.com/bborbe/notification-controller" data-city="notification-controller">notification-controller</a> <small>uses 11</small></li>
+<li><a href="https://github.com/bborbe/notification-discord" data-city="notification-discord">notification-discord</a> <small>uses 12</small></li>
+<li><a href="https://github.com/bborbe/notification-telegram" data-city="notification-telegram">notification-telegram</a> <small>uses 10</small></li>
+<li><a href="https://github.com/bborbe/sentry-alert-consumer" data-city="sentry-alert-consumer">sentry-alert-consumer</a> <small>uses 10</small></li>
+<li><a href="https://github.com/bborbe/sentry-proxy" data-city="sentry-proxy">sentry-proxy</a> <small>uses 10</small></li>
+<li><a href="https://github.com/bborbe/sentry-watcher" data-city="sentry-watcher">sentry-watcher</a> <small>uses 11</small></li>
+        </ul>
+        <h3>Browser games</h3>
+        <ul>
+<li><a href="https://bborbe.github.io/breakout/" data-city="breakout">Breakout</a></li>
+<li><a href="https://bborbe.github.io/driftline/" data-city="driftline">Driftline</a></li>
+<li><a href="https://bborbe.github.io/echo-sky-run/" data-city="echo-sky-run">Echo Sky Run</a></li>
+<li><a href="https://bborbe.github.io/games/" data-city="games">Games</a></li>
+<li><a href="https://bborbe.github.io/minesweeper/" data-city="minesweeper">Minesweeper</a></li>
+<li><a href="https://bborbe.github.io/pacman/" data-city="pacman">Pac-Man</a></li>
+<li><a href="https://bborbe.github.io/snake/" data-city="snake">Snake</a></li>
+<li><a href="https://bborbe.github.io/space-invaders/" data-city="space-invaders">Space Invaders</a></li>
+<li><a href="https://bborbe.github.io/sudoku/" data-city="sudoku">Sudoku</a></li>
+<li><a href="https://bborbe.github.io/tetrics/" data-city="tetrics">Tetris</a></li>
+        </ul>
+        <h3>Samples and skeletons</h3>
+        <ul>
+<li><a href="https://github.com/bborbe/go-skeleton" data-city="go-skeleton">go-skeleton</a> <small>uses 11</small></li>
+<li><a href="https://github.com/bborbe/hello-world" data-city="hello-world">hello-world</a></li>
+<li><a href="https://github.com/bborbe/node-skeleton" data-city="node-skeleton">node-skeleton</a></li>
+<li><a href="https://github.com/bborbe/python-skeleton" data-city="python-skeleton">python-skeleton</a></li>
+<li><a href="https://github.com/bborbe/rust-skeleton" data-city="rust-skeleton">rust-skeleton</a></li>
+<li><a href="https://github.com/bborbe/sample_astro" data-city="sample_astro">sample_astro</a></li>
+<li><a href="https://github.com/bborbe/sample_c" data-city="sample_c">sample_c</a></li>
+<li><a href="https://github.com/bborbe/sample_canvas" data-city="sample_canvas">sample_canvas</a></li>
+<li><a href="https://github.com/bborbe/sample_cert" data-city="sample_cert">sample_cert</a> <small>uses 5</small></li>
+<li><a href="https://github.com/bborbe/sample_chromedp" data-city="sample_chromedp">sample_chromedp</a></li>
+<li><a href="https://github.com/bborbe/sample_cypress" data-city="sample_cypress">sample_cypress</a></li>
+<li><a href="https://github.com/bborbe/sample_filebeat_kafka" data-city="sample_filebeat_kafka">sample_filebeat_kafka</a></li>
+<li><a href="https://github.com/bborbe/sample_gmail_oauth" data-city="sample_gmail_oauth">sample_gmail_oauth</a> <small>uses 2</small></li>
+<li><a href="https://github.com/bborbe/sample_go" data-city="sample_go">sample_go</a></li>
+<li><a href="https://github.com/bborbe/sample_go_mod" data-city="sample_go_mod">sample_go_mod</a></li>
+<li><a href="https://github.com/bborbe/sample_haskell" data-city="sample_haskell">sample_haskell</a></li>
+<li><a href="https://github.com/bborbe/sample_hcloud" data-city="sample_hcloud">sample_hcloud</a></li>
+<li><a href="https://github.com/bborbe/sample_java" data-city="sample_java">sample_java</a></li>
+<li><a href="https://github.com/bborbe/sample_jira_issue_creator" data-city="sample_jira_issue_creator">sample_jira_issue_creator</a> <small>uses 1</small></li>
+<li><a href="https://github.com/bborbe/sample_kafka" data-city="sample_kafka">sample_kafka</a></li>
+<li><a href="https://github.com/bborbe/sample_kafka_consumer" data-city="sample_kafka_consumer">sample_kafka_consumer</a></li>
+<li><a href="https://github.com/bborbe/sample_karma" data-city="sample_karma">sample_karma</a></li>
+<li><a href="https://github.com/bborbe/sample_keychain" data-city="sample_keychain">sample_keychain</a></li>
+<li><a href="https://github.com/bborbe/sample_llm" data-city="sample_llm">sample_llm</a></li>
+<li><a href="https://github.com/bborbe/sample_mcp_server" data-city="sample_mcp_server">sample_mcp_server</a> <small>uses 3</small></li>
+<li><a href="https://github.com/bborbe/sample_midi" data-city="sample_midi">sample_midi</a> <small>uses 3</small></li>
+<li><a href="https://github.com/bborbe/sample_mojolicious" data-city="sample_mojolicious">sample_mojolicious</a></li>
+<li><a href="https://github.com/bborbe/sample_oauth2" data-city="sample_oauth2">sample_oauth2</a> <small>uses 5</small></li>
+<li><a href="https://github.com/bborbe/sample_perl" data-city="sample_perl">sample_perl</a></li>
+<li><a href="https://github.com/bborbe/sample_python" data-city="sample_python">sample_python</a></li>
+<li><a href="https://github.com/bborbe/sample_refactor_parameter_object" data-city="sample_refactor_parameter_object">sample_refactor_parameter_object</a></li>
+<li><a href="https://github.com/bborbe/sample_scylla" data-city="sample_scylla">sample_scylla</a></li>
+<li><a href="https://github.com/bborbe/sample_scylla_docker" data-city="sample_scylla_docker">sample_scylla_docker</a></li>
+<li><a href="https://github.com/bborbe/sample_tensorflow_mnist" data-city="sample_tensorflow_mnist">sample_tensorflow_mnist</a></li>
+<li><a href="https://github.com/bborbe/sample_vagrant" data-city="sample_vagrant">sample_vagrant</a></li>
+<li><a href="https://github.com/bborbe/test-refactoring-gildedrose" data-city="test-refactoring-gildedrose">test-refactoring-gildedrose</a></li>
+<li><a href="https://github.com/bborbe/test-refactoring-sample" data-city="test-refactoring-sample">test-refactoring-sample</a></li>
+<li><a href="https://github.com/bborbe/vuln-scoped-seed-plain" data-city="vuln-scoped-seed-plain">vuln-scoped-seed-plain</a></li>
+        </ul>
+        <h3>Servers and tools</h3>
+        <ul>
+<li><a href="https://github.com/bborbe/astroblog" data-city="astroblog">astroblog</a></li>
+<li><a href="https://github.com/bborbe/auth-http-proxy" data-city="auth-http-proxy">auth-http-proxy</a> <small>uses 3</small></li>
+<li><a href="https://github.com/bborbe/backup" data-city="backup">backup</a> <small>uses 11</small></li>
+<li><a href="https://github.com/bborbe/backup-archiv" data-city="backup-archiv">backup-archiv</a></li>
+<li><a href="https://github.com/bborbe/backup-cleanup" data-city="backup-cleanup">backup-cleanup</a></li>
+<li><a href="https://github.com/bborbe/backup-rsync" data-city="backup-rsync">backup-rsync</a></li>
+<li><a href="https://github.com/bborbe/beactive" data-city="beactive">beactive</a></li>
+<li><a href="https://github.com/bborbe/bw" data-city="bw">bw</a></li>
+<li><a href="https://github.com/bborbe/chromedp-headless-shell" data-city="chromedp-headless-shell">chromedp-headless-shell</a></li>
+<li><a href="https://github.com/bborbe/chromium-browser" data-city="chromium-browser">chromium-browser</a></li>
+<li><a href="https://github.com/bborbe/crowd_jaas" data-city="crowd_jaas">crowd_jaas</a></li>
+<li><a href="https://github.com/bborbe/ctrader" data-city="ctrader">ctrader</a></li>
+<li><a href="https://github.com/bborbe/debug" data-city="debug">debug</a></li>
+<li><a href="https://github.com/bborbe/debug-server" data-city="debug-server">debug-server</a></li>
+<li><a href="https://github.com/bborbe/docker-bind" data-city="docker-bind">docker-bind</a></li>
+<li><a href="https://github.com/bborbe/docker-utils" data-city="docker-utils">docker-utils</a> <small>uses 3</small></li>
+<li><a href="https://github.com/bborbe/dotfiles" data-city="dotfiles">dotfiles</a></li>
+<li><a href="https://github.com/bborbe/erpnext-banana-app" data-city="erpnext-banana-app">erpnext-banana-app</a></li>
+<li><a href="https://github.com/bborbe/hammerspoon" data-city="hammerspoon">hammerspoon</a></li>
+<li><a href="https://github.com/bborbe/homebrew-tap" data-city="homebrew-tap">homebrew-tap</a></li>
+<li><a href="https://github.com/bborbe/homepage" data-city="homepage">homepage</a></li>
+<li><a href="https://github.com/bborbe/http_handler_finder" data-city="http_handler_finder">http_handler_finder</a></li>
+<li><a href="https://github.com/bborbe/hue" data-city="hue">hue</a> <small>uses 9</small></li>
+<li><a href="https://github.com/bborbe/imap-gemini-spam-filter" data-city="imap-gemini-spam-filter">imap-gemini-spam-filter</a></li>
+<li><a href="https://github.com/bborbe/ip" data-city="ip">ip</a> <small>uses 5</small></li>
+<li><a href="https://github.com/bborbe/iphone-image-backup" data-city="iphone-image-backup">iphone-image-backup</a></li>
+<li><a href="https://github.com/bborbe/kickstart" data-city="kickstart">kickstart</a></li>
+<li><a href="https://github.com/bborbe/lambda-uppercase" data-city="lambda-uppercase">lambda-uppercase</a></li>
+<li><a href="https://github.com/bborbe/lockbox" data-city="lockbox">lockbox</a> <small>uses 12</small></li>
+<li><a href="https://github.com/bborbe/mailer" data-city="mailer">mailer</a></li>
+<li><a href="https://github.com/bborbe/maven" data-city="maven">maven</a></li>
+<li><a href="https://github.com/bborbe/metabase" data-city="metabase">metabase</a></li>
+<li><a href="https://github.com/bborbe/minecraft" data-city="minecraft">minecraft</a></li>
+<li><a href="https://github.com/bborbe/minecraft-bedrock" data-city="minecraft-bedrock">minecraft-bedrock</a></li>
+<li><a href="https://github.com/bborbe/mumble" data-city="mumble">mumble</a></li>
+<li><a href="https://github.com/bborbe/mysql-backup" data-city="mysql-backup">mysql-backup</a></li>
+<li><a href="https://github.com/bborbe/nfs-server" data-city="nfs-server">nfs-server</a></li>
+<li><a href="https://github.com/bborbe/now" data-city="now">now</a></li>
+<li><a href="https://github.com/bborbe/openldap" data-city="openldap">openldap</a></li>
+<li><a href="https://github.com/bborbe/password" data-city="password">password</a></li>
+<li><a href="https://github.com/bborbe/ping" data-city="ping">ping</a> <small>uses 1</small></li>
+<li><a href="https://github.com/bborbe/portfolio" data-city="portfolio">portfolio</a></li>
+<li><a href="https://github.com/bborbe/poste.io" data-city="poste.io">poste.io</a></li>
+<li><a href="https://github.com/bborbe/postgres-backup" data-city="postgres-backup">postgres-backup</a> <small>uses 6</small></li>
+<li><a href="https://github.com/bborbe/present" data-city="present">present</a></li>
+<li><a href="https://github.com/bborbe/privoxy" data-city="privoxy">privoxy</a></li>
+<li><a href="https://github.com/bborbe/random-grid" data-city="random-grid">random-grid</a></li>
+<li><a href="https://github.com/bborbe/s3-utils" data-city="s3-utils">s3-utils</a> <small>uses 3</small></li>
+<li><a href="https://github.com/bborbe/scripts" data-city="scripts">scripts</a></li>
+<li><a href="https://github.com/bborbe/slideshow" data-city="slideshow">slideshow</a></li>
+<li><a href="https://github.com/bborbe/smtp" data-city="smtp">smtp</a></li>
+<li><a href="https://github.com/bborbe/squid" data-city="squid">squid</a></li>
+<li><a href="https://github.com/bborbe/tcp-connect-test" data-city="tcp-connect-test">tcp-connect-test</a> <small>uses 1</small></li>
+<li><a href="https://github.com/bborbe/teamvault-docker" data-city="teamvault-docker">teamvault-docker</a></li>
+<li><a href="https://github.com/bborbe/toolbox" data-city="toolbox">toolbox</a></li>
+<li><a href="https://github.com/bborbe/vault" data-city="vault">vault</a></li>
+<li><a href="https://github.com/bborbe/vscode-workspace-generator" data-city="vscode-workspace-generator">vscode-workspace-generator</a></li>
+<li><a href="https://github.com/bborbe/webdav" data-city="webdav">webdav</a></li>
+<li><a href="https://github.com/bborbe/yamlformat" data-city="yamlformat">yamlformat</a></li>
+        </ul>
+      </details>
+      <!-- /all projects -->
+    </div>
+  </section>
+  <section>
+    <div>
+      <h2>Browser games</h2>
+      <p class="lead">Nine of them, for fun. No install, no account.</p>
+      <ul class="rows">
+        <li><a href="https://bborbe.github.io/driftline/" data-city="driftline"><h3>Driftline</h3><p>A 3D time-trial racer built with three.js and WebGPU.</p></a></li>
+        <li><a href="https://bborbe.github.io/echo-sky-run/" data-city="echo-sky-run"><h3>Echo Sky Run</h3><p>A pixel platformer: leave a ghost of yourself in mid-air, then jump on it.</p></a></li>
+      </ul>
+      <p class="more">Or a classic: <a href="https://bborbe.github.io/snake/" data-city="snake">Snake</a>, <a href="https://bborbe.github.io/pacman/" data-city="pacman">Pac-Man</a>, <a href="https://bborbe.github.io/tetrics/" data-city="tetrics">Tetris</a>, <a href="https://bborbe.github.io/breakout/" data-city="breakout">Breakout</a>, <a href="https://bborbe.github.io/space-invaders/" data-city="space-invaders">Space Invaders</a>, <a href="https://bborbe.github.io/minesweeper/" data-city="minesweeper">Minesweeper</a> and <a href="https://bborbe.github.io/sudoku/" data-city="sudoku">Sudoku</a>.</p>
+    </div>
+  </section>
+</main>
+<footer><a href="/impressum">Imprint (<span lang="de">Impressum</span>)</a></footer>
+<!-- same text as impressum.html, which is what the server sends for /impressum: change both -->
+<div id="impressum" role="main" hidden>
+  <h1 tabindex="-1">Imprint</h1>
+  <p>Benjamin Borbe</p>
+  <p><a class="mail" href="mailto:benjamin.borbe@gmail.com">benjamin.borbe@gmail.com</a></p>
+  <p><a class="back" href="/">Back to the planet</a></p>
+</div>
+<script src="cities.js"></script>
+<script src="worlds.js"></script>
+<script src="moon.js"></script>
+<script src="arcs.js"></script>
+<script src="forms/city.js"></script>
+<script src="forms/island.js"></script>
+<script src="forms/volcano.js"></script>
+<script src="forms/crystal.js"></script>
+<script src="forms/dome.js"></script>
+<script src="forms/mine.js"></script>
+<script src="forms/village.js"></script>
+<script src="forms/eruption.js"></script>
+<script src="forms/storm.js"></script>
+<script src="forms/mushroom.js"></script>
+<script src="forms/moonlet.js"></script>
+<script src="forms/shard.js"></script>
+<script src="forms/spire.js"></script>
+<script src="forms/node.js"></script>
+<script src="forms/star.js"></script>
+<script src="planet.js"></script>
+<script src="page.js"></script>
+</body>
+</html>

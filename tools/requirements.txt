@@ -1,0 +1,4 @@
+# Only for the tests and screenshots, nothing of this is part of the site.
+playwright==1.66.1
+# brings axe-core, the accessibility checker, as a file
+axe-playwright-python==0.1.10

@@ -1,0 +1,7 @@
+autoRelease: false
+autoGeneratePrompts: true
+hideGit: true
+pr: true
+validationCommand: make test
+validationPrompt: docs/dod.md
+workflow: branch

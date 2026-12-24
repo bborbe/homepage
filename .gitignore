@@ -1,3 +1,6 @@
+__pycache__/
+.venv
+shots/
 node_modules/
-dist/
-.ssr/
+.DS_Store
+*.log
