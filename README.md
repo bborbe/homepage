@@ -2,17 +2,17 @@
 
 My homepage: <https://benjamin-borbe.de>
 
-A planet you can turn, drawn by the browser from a single number. The cities, islands or eruptions on it are my GitHub repositories.
+A planet you can turn, drawn by the browser from a single number. The cities, islands or volcanoes on it are my GitHub repositories.
 
 ![The homepage: a planet at night with lit cities, a blue rim of atmosphere and the name Benjamin Borbe](docs/screenshot.jpg)
 
 ## What you see
 
 - **A planet** with mountains, oceans, clouds, city lights and a sunrise. There are no textures or 3D models in this repository, everything is computed when the page opens.
-- **Places.** Every named place is one of my public repositories, and what it looks like depends on the world: a city on the Earthlike one, an island in the ocean, an eruption on a star, a star or planet of its own in the galaxy. The more it is used the larger it is. Drag to turn the planet, click a place to open its repository.
+- **Places.** Every named place is one of my public repositories, and what it looks like depends on the world: a city on the Earthlike one, an island in the ocean, a crystal in the ice, a mushroom in the toxic swamp, a moon in the ring of a giant. The more it is used the larger it is. Drag to turn the planet, click a place to open its repository.
 - **Lines of light** show which repositories use each other. They come from the `go.mod` files, none is invented.
-- **15 kinds of world**, from ice to lava to a gas giant with rings, and one that is no planet: a galaxy. "New planet" picks another one. `?seed=4711` always shows the same planet, `?type=lava` a certain kind.
-- **A moon** with the Impressum (the legal notice German sites need) on it. The link in the footer flies there.
+- **15 kinds of world**, each with its own ground and its own kind of place, and one that is no planet at all: a galaxy. "New planet" picks another one. `?seed=4711` always shows the same planet, `?type=lava` a certain kind.
+- **A moon** with the imprint (the legal notice German sites need) on it. The link in the footer flies there.
 
 Without WebGL or JavaScript it is a normal page with the same texts and links.
 

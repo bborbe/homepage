@@ -45,9 +45,20 @@ A cubemap is a texture on the six sides of a cube around the planet. Unlike a fl
 
 ### 3. People move in
 
-`populate()` looks for a part of the world with plenty of land and puts the named cities there, related ones next to each other. Then it adds a few hundred unnamed towns, so the rest is not empty. Gas giants have no ground to build on; their cities stand on floating platforms.
+`populate()` looks for a part of the world with plenty of land and puts the named cities there, related ones next to each other. Then it adds a few hundred unnamed towns, so the rest is not empty.
 
-What a place looks like is up to the *form* of the world. On Earth, the giants, the toxic, storm, shattered and energy worlds it is `forms/city.js`: every city becomes a group of towers, and roads lead to its nearest neighbours if there is not too much water in between. On the default planet that is about 16,000 boxes, all drawn with **one** instanced draw call. On the ocean world it is `forms/island.js`: places are not put on the ground, they *are* the ground. On the star it is `forms/eruption.js`: a dark spot in the ground, and ribbons of plasma that rise from it. Lava has volcanoes, ice has crystals, the desert has craters with glass domes, the asteroid has mines and the aurora world has villages. The windows are not geometry: the fragment shader decides per window whether the light is on, and fades to an average brightness when windows get smaller than a pixel. Otherwise the skyline would flicker.
+What a place looks like is up to the *form* of the world, one file each in `site/forms/`:
+
+| Places are | On | File |
+|---|---|---|
+| cities | the Earthlike world | `city.js` |
+| part of the ground: islands, volcanoes, domed craters, mines, storms, spires of basalt | ocean, lava, desert, asteroid, gas giant, storm world | `island.js`, `volcano.js`, `dome.js`, `mine.js`, `storm.js`, `spire.js` |
+| things that stand on it: crystals, villages, mushrooms | ice, aurora, toxic world | `crystal.js`, `village.js`, `mushroom.js` |
+| ribbons of plasma that rise from a dark spot | the star | `eruption.js` |
+| above the ground: moons in the ring, pieces of the burst crust, plates and gates around a bright core | ringed giant, shattered, energy world | `moonlet.js`, `shard.js`, `node.js` |
+| stars and planets | the galaxy | `star.js` |
+
+On Earth every city becomes a group of towers, and roads lead to its nearest neighbours if there is not too much water in between. On the default planet that is about 16,000 boxes, all drawn with **one** instanced draw call. The windows are not geometry: the fragment shader decides per window whether the light is on, and fades to an average brightness when windows get smaller than a pixel. Otherwise the skyline would flicker.
 
 Finally the planet turns so that the named cities face the visitor: `start()` tries 36 rotations and keeps the best view.
 
@@ -254,6 +265,12 @@ One frame took 4 to 7 ms at 2880×1720 on an M5 Max, measured in December 2026 f
 | Impact craters, terraces, table mountains, glass domes, boulders | `forms/dome.js` |
 | Shape of the asteroid, pits, towers and cranes, moored rocks | `forms/mine.js`, and `spots` of the world for its humps |
 | Fjords, mountains, houses, firs, lighthouse, reflections of the aurora | `forms/village.js` |
+| Storms, clouds around them, lightning in their eyes | `forms/storm.js` |
+| Mushrooms, their shapes, spores, acid pools | `forms/mushroom.js`; the four colours they glow in are `caps` in `worlds.js` |
+| Moons, the ring, who floats in the opening view | `forms/moonlet.js`; colours of the moons are `moons` in `worlds.js` |
+| Pieces of the shattered world, how far they drift | `forms/shard.js`: `lift` in `build()` |
+| Spires, thunderclouds, how often lightning strikes | `forms/spire.js`: `EVERY` |
+| Plates, gates, beams of light | `forms/node.js` |
 | Camera, horizon, sun | `camera()` in `planet.js` |
 | Turning speed | `spin` of the world, or .011 radians per second in `tick()` |
 | Exposure | `uExp` at the end of `draw()` |
@@ -267,6 +284,7 @@ One frame took 4 to 7 ms at 2880×1720 on an M5 Max, measured in December 2026 f
 - **`pow()` of a negative number is undefined in GLSL.** Use `sq()`.
 - **`data-world` reads `earth-galaxy`** when there is a phenomenon, so CSS for one world needs `[data-world^=earth]`.
 - **`worlds.js` and the forms must be loaded before `planet.js`.**
+- **A value at the edge of a triangle can lie outside.** With multisampling a tiny triangle gets values far beyond its corners: `exp(-t)` becomes infinite, `pow()` of a negative number is no number, and bloom makes a white spot of it. Clamp such values first.
 - **Unused uniforms do not exist.** The GLSL compiler removes them, so `use()` checks for both `uEye` and `uR` before it sets the camera.
 - **The planet mesh winds counter-clockwise.** With `gl.CW` you look at the inside of the far, sunlit half, which is surprisingly hard to recognise.
 - **`wake()` does nothing until `texA` exists.** Without that check frames are drawn before the bake.

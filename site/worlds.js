@@ -13,7 +13,7 @@ const ramp = (...stops) => stops.flatMap(s => c(s)); // six stops, low ground (o
    kind         shape of the ground in FORMS: 0 land and sea, 1 cracked rock, 2 craters and canyons, 3 gas bands, 4 ice, 5 star, 6 smooth: all from the form; none = Earth
    form         what places look like and what they do to the ground: an entry of FORMS, see forms/. The page also says it: "Every island is ..."
    hues         colours of the links, {out: '#rrggbb', in: '#rrggbb'}, if those in arcs.js do not stand out from this ground
-   floats       no ground: cities are platforms, `lift` above the surface
+   floats       places need no land: every height is allowed, and the designed opening position is kept
    land         height range above sea level where cities may stand
    clouds       number of cloud shells (desktop, phone)
    pole, tilt   spin and ring axis seen from low orbit, and from far away
