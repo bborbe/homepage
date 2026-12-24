@@ -47,7 +47,7 @@ A cubemap is a texture on the six sides of a cube around the planet. Unlike a fl
 
 `populate()` looks for a part of the world with plenty of land and puts the named cities there, related ones next to each other. Then it adds a few hundred unnamed towns, so the rest is not empty. Gas giants have no ground to build on; their cities stand on floating platforms.
 
-What a place looks like is up to the *form* of the world. On most worlds it is still `forms/city.js`: every city becomes a group of towers, and roads lead to its nearest neighbours if there is not too much water in between. On the default planet that is about 16,000 boxes, all drawn with **one** instanced draw call. On the ocean world it is `forms/island.js`: places are not put on the ground, they *are* the ground. On the star it is `forms/eruption.js`: a dark spot in the ground, and ribbons of plasma that rise from it. The windows are not geometry: the fragment shader decides per window whether the light is on, and fades to an average brightness when windows get smaller than a pixel. Otherwise the skyline would flicker.
+What a place looks like is up to the *form* of the world. On Earth, the giants, the toxic, storm, shattered and energy worlds it is `forms/city.js`: every city becomes a group of towers, and roads lead to its nearest neighbours if there is not too much water in between. On the default planet that is about 16,000 boxes, all drawn with **one** instanced draw call. On the ocean world it is `forms/island.js`: places are not put on the ground, they *are* the ground. On the star it is `forms/eruption.js`: a dark spot in the ground, and ribbons of plasma that rise from it. Lava has volcanoes, ice has crystals, the desert has craters with glass domes, the asteroid has mines and the aurora world has villages. The windows are not geometry: the fragment shader decides per window whether the light is on, and fades to an average brightness when windows get smaller than a pixel. Otherwise the skyline would flicker.
 
 Finally the planet turns so that the named cities face the visitor: `start()` tries 36 rotations and keeps the best view.
 
@@ -149,6 +149,8 @@ A place is only found within `reach` + 0.03 radians, and only eight of them, so 
 
 Good to know:
 
+- Combine places so that their order does not matter, with `max` or a weighted mean. The nearest first is a different one a step further on, and `h=mix(h,...)` in a loop leaves straight seams.
+- A place must not change the ground further away than `reach`, for the same reason.
 - Height is a number between 0 and 1 in 8 bits. `uRelief` says how much that is in planet radii: at .12 the highest summit is .06 above the sea, and one step is .0005. Do not colour by height alone, or the steps become visible.
 - `uBump: 1` is the true slope. More exaggerates the light, not the shape.
 - In low orbit the sun stands on the horizon and what you see is lit by `uFill` from the upper left. `sun: [aside, rise]` in the world lifts the sun, which gives daylight.
@@ -245,6 +247,11 @@ One frame took 4 to 7 ms at 2880×1720 on an M5 Max, measured in December 2026 f
 | Size of towers | `n`, `h`, `w` in `forms/city.js` |
 | Islands, waves, beaches | `forms/island.js` |
 | Plasma, sunspots, boiling ground | `forms/eruption.js` |
+| Cones, craters, lava streams, smoke, embers | `forms/volcano.js` |
+| Crystals and the light in them, crevasses, snow | `forms/crystal.js` |
+| Impact craters, terraces, table mountains, glass domes, boulders | `forms/dome.js` |
+| Shape of the asteroid, pits, towers and cranes, moored rocks | `forms/mine.js`, and `spots` of the world for its humps |
+| Fjords, mountains, houses, firs, lighthouse, reflections of the aurora | `forms/village.js` |
 | Camera, horizon, sun | `camera()` in `planet.js` |
 | Turning speed | `dt*.011` in `tick()`, twice |
 | Exposure | `uExp` at the end of `draw()` |
