@@ -13,7 +13,7 @@
  --line:var(--day,rgba(16,42,68,.2)) var(--night,rgba(160,205,240,.2));
  --edge:var(--day,rgba(16,42,68,.42)) var(--night,rgba(160,205,240,.34));
  --under:var(--day,rgba(16,42,68,.45)) var(--night,rgba(160,205,240,.45));
- --button:var(--day,rgba(250,252,253,.72)) var(--night,rgba(6,16,32,.62));
+ --button:var(--day,rgba(250,252,253,.86)) var(--night,rgba(6,16,32,.62));
  /* what lies behind text, as r,g,b: --shade takes the colour of the world, by day --deep does too */
  --shade:var(--day,234,241,246) var(--night,3,7,16);
  --deep:var(--day,234,241,246) var(--night,3,7,16);
@@ -63,19 +63,19 @@ main,footer{position:relative;isolation:isolate;pointer-events:none}
 .hero{position:relative}
 main a,main button,main summary,footer a{pointer-events:auto}
 .hero{min-height:100svh;padding:clamp(28px,5.4vh,60px) var(--pad) clamp(20px,4vh,40px);display:flex;flex-direction:column;justify-content:space-between;gap:26vh}
-.hero::after{content:"";mask-image:var(--day,linear-gradient(#000 78%,transparent)) var(--night,none);position:absolute;z-index:-1;left:0;top:35svh;width:min(820px,100%);height:75svh;background:radial-gradient(ellipse 100% 62% at 0 62%,rgba(var(--deep),.9),rgba(var(--deep),.78) 60%,transparent)}
+.hero::after{content:"";mask-image:var(--day,linear-gradient(#000 78%,transparent)) var(--night,none);position:absolute;z-index:-1;left:0;top:var(--day,42svh) var(--night,35svh);width:min(var(--day,680px) var(--night,820px),100%);height:75svh;background:radial-gradient(ellipse 100% 62% at 0 62%,rgba(var(--deep),var(--day,.8) var(--night,.9)),rgba(var(--deep),.78) var(--day,74%) var(--night,60%),transparent)}
 h1{font-size:clamp(42px,7.7vw,132px);line-height:.98;letter-spacing:-.035em;margin-left:-.05em}
 .role{margin:.7em 0 0;font-size:clamp(18px,1.7vw,24px);line-height:1.4;color:var(--soft)}
 .role b{font-weight:600;color:var(--ink)}
 /* some worlds have a bright sky or a ring behind the title */
-[data-world]:not([data-world=earth]){--soft:var(--day,#24384a) var(--night,#dbe6ef)}
+[data-world]:not([data-world=earth]){--soft:var(--day,#172838) var(--night,#dbe6ef)}
 [data-world]:not([data-world=earth]) header{text-shadow:0 0 3px rgba(var(--deep),.5),0 0 28px rgba(var(--deep),.75)}
 [data-world]:not([data-world=earth]) header{position:relative}
 [data-world]:not([data-world=earth]) section::before{height:calc(100% + 16vh);mask-image:linear-gradient(transparent,#000 16vh calc(100% - 16vh),transparent)}
 [data-world]:not([data-world=earth]) .hero::after{mask-image:linear-gradient(#000 78%,transparent)}
 [data-world]:not([data-world=earth]) header::before{content:"";position:absolute;z-index:-1;left:calc(-1*var(--pad) - 520px);top:-200px;bottom:-130px;width:1640px;background:radial-gradient(closest-side,rgba(var(--shade),.74),rgba(var(--shade),.62) 48%,rgba(var(--shade),.2) 80%,transparent)}
 [data-world]:not([data-world=earth]) .links{text-shadow:0 0 12px rgba(var(--deep),.9),0 0 3px rgba(var(--deep),.7)}
-[data-world]:not([data-world=earth]) .hero::after{background:radial-gradient(ellipse 100% 66% at 0 64%,rgba(var(--shade),.92),rgba(var(--shade),.78) 58%,transparent)}
+[data-world]:not([data-world=earth]) .hero::after{background:radial-gradient(ellipse 100% 66% at 0 64%,rgba(var(--shade),var(--day,.82) var(--night,.92)),rgba(var(--shade),.78) var(--day,80%) var(--night,58%),transparent)}
 .foot{display:flex;justify-content:space-between;align-items:flex-end;gap:32px 64px;flex-wrap:wrap}
 .links{list-style:none;margin:0;padding:0;width:min(440px,100%)}
 .links a{display:flex;justify-content:space-between;align-items:baseline;gap:20px;padding:11px 0;border-top:1px solid var(--line);transition:padding .2s,color .2s}

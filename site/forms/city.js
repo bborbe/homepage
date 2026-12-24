@@ -7,10 +7,10 @@ const {gl, HEAD, CAM, LIT, NOON, program, buffer, copies, use, cubes, heightAt, 
 /* ---------- shaders ---------- */
 // The same boxes are drawn a second time by day, laid flat on the ground away from the sun: their shadows (CAST)
 const TOWER_V = cast => HEAD + CAM + (cast ? '\n#define CAST\n' : '') + `layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in vec4 iP;layout(location=3) in vec4 iS;
-uniform samplerCube tA;uniform float uLift;out vec3 n,w,l,sz;out float id;
+uniform samplerCube tA;uniform float uLift,uNoon;out vec3 n,w,l,sz;out float id;
 void main(){vec3 D=normalize(iP.xyz);float slab=iS.z<0.?mix(1.,.4,smoothstep(1.5,3.,length(uEye))):1.; /* platforms shrink from afar */ vec3 t=normalize(cross(vec3(.02,1,.01),D)),b=cross(D,t);float s=sin(iS.w),c=cos(iS.w);vec3 T=t*c+b*s,B=b*c-t*s;
  float r=1.+uLift+RELIEF*(max(textureLod(tA,D,1.).a,SEA)-SEA);
- vec3 p=D*(r-.002)+(T*aP.x*iS.x+B*aP.z*iS.y)*slab+D*aP.y*(iS.z+.002);
+ vec3 p=D*(r-.002)+(T*aP.x*iS.x+B*aP.z*iS.y)*slab+D*aP.y*(iS.z+.002)*mix(1.,.4,uNoon*smoothstep(1.5,3.,length(uEye))); // by day towers seen from afar would stand out like thorns
 #ifdef CAST
  vec3 S=uSun*uM;float up=max(dot(p,D)-r,0.);p=normalize(p-S*up/max(dot(S,D),.16));p*=1.+uLift+RELIEF*(max(textureLod(tA,p,1.).a,SEA)-SEA);
 #endif
@@ -33,9 +33,10 @@ void main(){vec3 N=normalize(n),U=normalize(w),V=normalize(uEye-w);float mu=dot(
   c+=win*mix(uWin,uWin2,step(.8,h1(vec2(id,i.y))))*1.15*(night*.95+.05);
   c+=uBase*exp(-l.y/.0035)*.5*night;}
  if(uNoon>.5){ // by day: stone in many shades, dark panes that mirror the sky, less light between the houses
-  vec3 stone=uWall*mix(vec3(1.),vec3(1.,.8,.62),h1(vec2(id,3.)))*(.55+.6*h1(vec2(id,7.)));if(l.z>.5)stone=mix(stone,mix(vec3(.45,.17,.09),vec3(.2,.34,.24),step(.6,h1(vec2(id,5.)))),step(.55,h1(vec2(id,11.)))*step(sz.z,.02));float open=mix(.35,1.,smoothstep(0.,.02,l.y));
+  float glass=step(.68,h1(vec2(id,13.)))*step(.012,sz.z),far=smoothstep(1.4,2.8,length(uEye));pane=max(pane,glass*.8);
+  vec3 stone=uWall*mix(vec3(1.),vec3(.92,.62,.42),h1(vec2(id,3.)))*(.55+.5*h1(vec2(id,7.)));if(l.z>.5)stone=mix(stone*.8,mix(vec3(.45,.17,.09),vec3(.2,.34,.24),step(.6,h1(vec2(id,5.)))),step(.55,h1(vec2(id,11.)))*step(sz.z,.02));float open=mix(.35,1.,smoothstep(0.,.02,l.y));
   c=mix(stone,uWin,pane*.75)*(sunTint(mu)*2.7*max(dot(N,uSun),0.)+uSkylight*open*(.75+.4*dot(N,U)));
-  c+=pane*heaven(reflect(-V,N))*(.06+.6*pow(1.-max(dot(N,V),0.),3.));}
+  c+=pane*heaven(reflect(-V,N))*(.06+.22*glass+.6*pow(1.-max(dot(N,V),0.),3.));c=mix(c,vec3(.17,.17,.11)*(sunTint(mu)*2.7*max(mu,0.)+uSkylight),far*.6);}
  float a=1.;if(uOver>.5){float f=1.-max(dot(U,V),0.);a=max(smoothstep(1.016,1.032,length(w)),smoothstep(.62,.86,f));c=mix(c,uHaze,.42*smoothstep(.45,1.,f));}
  o=vec4(c,a);}`;
 
