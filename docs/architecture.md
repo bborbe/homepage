@@ -234,7 +234,7 @@ The address is real: `/impressum` also works when opened directly, bookmarked or
 
 If it is still too slow, try in this order: smaller `FACE`, fewer cloud layers, fewer steps in `ATF` and `HAZEF`, a lower pixel ratio in `resize()`.
 
-One frame took 4 to 7 ms at 2880×1720 on an M5 Max, measured in December 2026 for Earth, ocean and star with a wait for the GPU after every frame. When other programs use the GPU it can be twice that. Phones were not measured.
+One frame takes 4 to 12 ms at 2880×1720 on an M5 Max, measured in low orbit in December 2026 while the machine was busy with other work. Earth, the shattered and the energy world are the lightest, the storm world (thunderclouds) and the toxic world (mushrooms, pools) the heaviest. Phones were not measured.
 
 ## Where to change things
 
