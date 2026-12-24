@@ -377,7 +377,7 @@ function resize() {
 /* ---------- camera ---------- */
 let time = 0, scroll = 0, look = [0, 0], aim = [0, 0], cam;
 function camera() {
-  const asp = W / H, tall = clamp((1.15 - asp) / .6, 0, 1), s = ease(clamp(scroll, 0, 1));
+  const asp = W / H, tall = clamp((1.15 - asp) / .6, 0, 1), s = travel?.zoom(ease(clamp(scroll, 0, 1))) ?? ease(clamp(scroll, 0, 1));
   const d = mix(mix(1.36, 1.46, tall), mix(3.5, 5.2, tall), s), T = Math.tan(mix(.40, .46, tall));
   const limb = Math.asin(1 / d), up = mix(mix(.2, .16, tall), 0, s);
   const pitch = mix(limb - Math.atan(up * T), 0, s) + look[1]*.02*(1 - s), yaw = look[0]*.035*(1 - s);
@@ -390,6 +390,7 @@ function camera() {
   // sunrise on the limb first, then the sun swings round to light the whole globe
   const az = mix(.46, .2, tall), el = limb + .012, s0 = [sin(el)*sin(az), sin(el)*cos(az), -cos(el)], k = s * 1.95, axis = norm([s0[1]*.75, -s0[0]*.35 + .82, 0.12]);
   cam = {eye, R, U, F, VP, lens: [T*asp, T, sx, sy], sun: norm(app(rot(axis, k), s0)), s};
+  travel?.camera(cam, asp, tall);
 }
 function setCam(u) {
   gl.uniform3fv(u.uEye, cam.eye); gl.uniform3fv(u.uSun, cam.sun); if (u.uM) gl.uniformMatrix3fv(u.uM, false, M); if (u.uVP) gl.uniformMatrix4fv(u.uVP, false, cam.VP);
@@ -416,6 +417,7 @@ function draw() {
   // tower tops stand in front of the air behind them
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
   u = use(P.tower); cubes(u); gl.uniform1f(u.uOver, 1); gl.bindVertexArray(towers.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 30, towers.n);
+  travel?.draw(cam, time);
   gl.bindVertexArray(empty); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER, ms.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, scene.f); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
   // bloom
@@ -437,6 +439,7 @@ function project(c) {
 }
 function label() {
   const w = canvas.clientWidth, h = canvas.clientHeight, wide = w > 760; let best = null, score = 1e9; hot = null;
+  if (travel?.away) { tag.hidden = true; canvas.style.cursor = ''; return; }
   const named = cities.filter(c => c.name);
   if (pointer && !dragged) for (const c of named) { const p = project(c); if (!p) continue; const d = Math.hypot(p[0]-pointer[0], p[1]+10-pointer[1]); if (d < 46 && d < score) { score = d; best = c; hot = c; } }
   if (!best && cam.s < .06) { // otherwise keep one city in the open part of the view labelled
@@ -465,16 +468,19 @@ function tick(now) {
   if (running) { time += dt; if (!drag) M = mul3(rot(AXIS, dt*.011), M); }
   if (!drag && (Math.abs(spin[0]) + Math.abs(spin[1]) > 1e-5)) { turn(spin[0], spin[1]); spin = [spin[0]*.94, spin[1]*.94]; }
   look = [mix(look[0], aim[0], .05), mix(look[1], aim[1], .05)];
+  const flying = travel?.tick(now);
   draw(); label(); root.classList.add('live');
   if (running && real > 0 && slow.push(real) === 45) { // trade resolution for frame rate
     const ms = slow.sort((a, b) => a - b)[22]; slow = [];
     if (ms > 24 && scale > .45) scale *= .82; }
-  if (running || fade < 1 || drag || Math.abs(spin[0]) + Math.abs(spin[1]) > 1e-5) raf = requestAnimationFrame(tick);
+  if (running || flying || fade < 1 || drag || Math.abs(spin[0]) + Math.abs(spin[1]) > 1e-5) raf = requestAnimationFrame(tick);
 }
 const turn = (x, y) => { M = mul3(rot([0, 1, 0], x), mul3(rot([1, 0, 0], y), M)); };
 
 /* ---------- input ---------- */
 let drag = null;
+// the flight to the moon and the Impressum there, see moon.js; null leaves the plain link
+const travel = window.MOON?.({gl, canvas, calm, small, HEAD, NOISE, FACEDIR, FSQ, CAM, program, cubemap, unit, use, mesh, empty, wake});
 canvas.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY]; dragged = false; spin = [0, 0]; pointer = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); wake(); });
 canvas.addEventListener('pointermove', e => {
   pointer = [e.clientX, e.clientY];

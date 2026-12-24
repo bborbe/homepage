@@ -9,6 +9,7 @@
 <meta name="theme-color" content="#030710">
 <link rel="canonical" href="https://benjamin-borbe.de/">
 <link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="moon.css">
 <style>
 :root{color-scheme:dark;--space:#030710;--ink:#eef5fb;--soft:#b3c5d6;--sky:#8fd0ff;--lamp:#ffb866;--line:rgba(160,205,240,.2);--pad:clamp(20px,4.4vw,72px)}
 *{box-sizing:border-box;min-width:0}
@@ -129,8 +130,16 @@ footer a:hover{color:var(--lamp)}
     </div>
   </section>
 </main>
-<footer><a href="https://benjamin-borbe.de/impressum">Impressum</a></footer>
+<footer><a href="/impressum">Impressum</a></footer>
+<!-- same text as impressum.html, which is what the server sends for /impressum: change both -->
+<div id="impressum" role="main" lang="de" hidden>
+  <h1 tabindex="-1">Impressum</h1>
+  <p>Benjamin Borbe</p>
+  <p><a class="mail" href="mailto:benjamin.borbe@gmail.com">benjamin.borbe@gmail.com</a></p>
+  <p><a class="back" href="/">Zurück zum Planeten</a></p>
+</div>
 <script src="repos.js"></script>
+<script src="moon.js"></script>
 <script src="planet.js"></script>
 </body>
 </html>

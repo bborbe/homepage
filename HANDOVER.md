@@ -43,6 +43,9 @@ Add `--software` on a machine without a GPU. The script prints console and shade
 |---|---|---|
 | `index.html` | All content, plus the CSS | yes |
 | `planet.js` | Renderer, world generation, input (502 lines) | yes |
+| `moon.js` | The moon, the flight to it, and the routing of the Impressum | yes |
+| `moon.css` | Look of the Impressum, used by both HTML files | yes |
+| `impressum.html` | The Impressum as a page of its own, served for `/impressum` | yes |
 | `repos.js` | `window.REPOS = [[name, language], ...]` | yes |
 | `fonts.css` | Archivo, subset and embedded as base64 (SIL OFL) | yes |
 | `update-repos.sh` | Rebuilds `repos.js` using `gh` and `jq` | no |
@@ -56,7 +59,7 @@ In the order I would do them:
 1. **Fill in the repositories.** `repos.js` has 44 hand-collected names. GitHub showed 241 public repositories on 2026-12-24. Run `./update-repos.sh`, then look at the page again: the named region grows with the count (`reach` in `populate()`). The script was only tested with a fake `gh`. It skips archived repositories and includes forks.
 2. **Test on real hardware.** Chrome, Safari and Firefox on the Mac, and an iPhone. Check frame rate, startup time, and that the planet appears at all in Safari.
 3. **Test touch.** On phones, horizontal drags should turn the planet and vertical drags should scroll. A very quick tap on a city may not open it, because `hot` is only set in the next frame (see `label()`).
-4. **Keep the Impressum.** The footer links to `https://benjamin-borbe.de/impressum`. That page already exists on the live site and is not in this folder, so the deployment must not delete it.
+4. **Serve the Impressum.** The server must send `impressum.html` for `/impressum` (nginx: `try_files $uri $uri.html $uri/ =404`). `python3 -m http.server` does not do that: the flight works there, but reloading or opening `/impressum` gives a 404.
 5. **Deploy.** How the live site is built and hosted was not looked at.
 6. **Optional clean-up.** Remove `<meta name="claude:search">` from `index.html`; only the claude.ai preview uses it. Consider adding a favicon and Open Graph image, since neither exists yet.
 
@@ -116,6 +119,36 @@ The second tower pass is deliberate. The atmosphere is drawn over the whole scre
 - Reset `pinned` in `start()`, otherwise the label keeps following a city from the previous planet.
 - Text shading uses pseudo-elements with `z-index:-1`. They need `isolation:isolate` on `main`, or they disappear behind the planet.
 
+## The Impressum on the moon (moon.js)
+
+A click on "Impressum" flies to a moon, and the text appears there. Back, Escape or "Zurück zum Planeten" fly home.
+
+**Text.** The Impressum text is in two places: `impressum.html`, and a hidden block at the end of `index.html`. Change both.
+
+**Who shows what**
+
+| Situation | Result |
+|---|---|
+| Click in the page | `pushState` to `/impressum`, flight, text from `index.html` |
+| `/impressum` opened directly | `impressum.html` is complete on its own. With WebGL, `graft()` then fetches `/`, adds its styles, content and scripts, and the moon appears behind the text, so going back is a flight too |
+| No JavaScript, no WebGL, shader error, or the fetch fails | Plain links between two normal pages |
+| Ctrl, Cmd or middle click | Normal browser behaviour |
+| `prefers-reduced-motion` | A cut instead of the flight |
+| Opened from disk (`file://`) | Plain links to `impressum.html` and `index.html` |
+
+**Flight.** One number `p` runs from 0 (planet) to 1 (moon). `want` says where it should go, so turning round in flight only changes the direction. `camera()` in moon.js changes the camera that planet.js has computed: pull back from the planet, pass the moon, see both, then go down to the surface. `THERE` and `HOME` are the durations. `B`, `lean`, `dip` and `low` place the landing site, `end` places the planet in the final picture, `wide` and `far` compose the view half way.
+
+**Moon.** Two cubemaps (relief and colour, together about 95 MB on desktop, 24 MB on small screens) are baked in the first 12 frames of a flight and deleted after the return. Visitors who never open the Impressum pay nothing for them. The fragment shader adds small craters and marches towards the sun for the shadows.
+
+**Hooks in planet.js.** All start with `travel`: creation above the input code, `zoom` and `camera` in `camera()`, `draw` in `draw()`, `tick` in `tick()`, `away` in `label()`. Remove `moon.js` and everything still works with plain links.
+
+Things to know:
+
+- The moon is drawn after the atmosphere and the second tower pass. The atmosphere ignores depth and would otherwise shine through the moon.
+- During the trip the far clip plane is 40 instead of 9, and the near plane follows the distance to the ground.
+- The homepage is `inert` and `visibility:hidden` on the moon, not `display:none`. It keeps its height, so the scroll position survives.
+- After a round trip the seed in the URL comes from the planet in memory, not from the old history entry.
+
 ## Performance
 
 - The two large cubemaps take roughly 150 MB of GPU memory on desktop (1536 px faces) and about 38 MB on small screens (768 px).
@@ -131,7 +164,9 @@ In headless Chromium with software rendering:
 - Pause, "New planet" while paused, dragging with a mouse
 - No shader or JavaScript errors
 
-Not tested: clicking a city, WebGL context loss, the fallback without WebGL, and everything listed under open tasks 2 and 3.
+The Impressum trip, in headless Chromium on the GPU of an M5 Max (60 fps at 2880×1720; some runs had a single frame of 80 to 230 ms while the machine was very busy, cause not looked into): click, Back, Forward, Escape, turning round in flight, double click, Pause, direct load, reload, seed, focus, scroll position, reduced motion, no JavaScript, no WebGL, `file://`, WebGL context loss in flight.
+
+Not tested: clicking a city, and everything listed under open tasks 2 and 3. The trip has not run in Safari, Firefox or on a phone either.
 
 ## Prompt to continue in Claude Code
 

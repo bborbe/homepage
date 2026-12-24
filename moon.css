@@ -1,0 +1,22 @@
+/* The Impressum, used by index.html (hidden until the flight arrives) and impressum.html (a page of its own) */
+#impressum{position:relative;z-index:2;color:#eef5fb;font:400 17px/1.55 Archivo,system-ui,sans-serif;min-height:100svh;padding:clamp(28px,5.4vh,60px) clamp(20px,4.4vw,72px);box-sizing:border-box;transition:opacity .5s;text-shadow:0 0 14px #020610,0 0 5px #020610;pointer-events:none}
+#impressum[hidden]{display:none}
+#impressum h1{font:640 clamp(42px,6.2vw,104px)/.98 "Archivo Wide",Archivo,system-ui,sans-serif;letter-spacing:-.035em;margin:0 0 0 -.05em}
+#impressum h1:focus{outline:none}
+#impressum p{margin:0;font-size:clamp(18px,1.7vw,22px)}
+#impressum h1+p{margin-top:1.3em}
+#impressum a{color:#8fd0ff;text-decoration:none;pointer-events:auto}
+#impressum a:hover{color:#ffb866}
+#impressum a:focus-visible{outline:2px solid #ffb866;outline-offset:4px;border-radius:3px}
+#impressum .mail{display:inline-block;padding:10px 0;border-bottom:0}
+#impressum .back{display:inline-block;margin-top:26px;padding:12px 18px;font-size:16px;font-weight:600;line-height:1.2;color:#eef5fb;background:rgba(6,16,32,.72);border:1px solid rgba(160,205,240,.4);border-radius:6px;text-shadow:none}
+#impressum .back:hover{border-color:#ffb866}
+
+/* Leaving the planet: fade the homepage out, then take it out of reach. It keeps its height, so the scroll position survives */
+body>main,body>footer{transition:opacity .5s,visibility 0s}
+.away{overflow:hidden}
+.away body>main,.away body>footer{opacity:0;visibility:hidden;transition:opacity .4s,visibility 0s .4s}
+.away body>#impressum{position:fixed;inset:0;overflow:auto}
+.away #planet{touch-action:none}
+.flying #impressum{opacity:0}
+@media(prefers-reduced-motion:reduce){#impressum,body>main,body>footer{transition:none!important}}
