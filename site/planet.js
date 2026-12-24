@@ -502,7 +502,10 @@ function start(s, w) {
   gl.deleteTexture(a); gl.deleteTexture(b);
   populate();
   // open on the part of the world that holds the named cities
-  const named = cities.filter(c => c.name), mid = norm((named.length ? named : cities).reduce((a, c) => [a[0]+c.d[0], a[1]+c.d[1], a[2]+c.d[2]], [0, 0, 1e-6]));
+  const named = cities.filter(c => c.name), pool = named.length ? named : cities;
+  // the middle of all cities can be a bare mountain range, so aim at the one with the most neighbours
+  const crowd = c => pool.reduce((n, o) => n + (dot(c.d, o.d) > cos(.3)), 0);
+  const mid = pool.length ? pool.reduce((a, c) => { const n = crowd(c); return n > a[0] ? [n, c.d] : a; }, [0, pool[0].d])[1] : [0, 0, 1];
   const goal = GOAL, turnBy = norm([mid[1]*goal[2]-mid[2]*goal[1], mid[2]*goal[0]-mid[0]*goal[2], mid[0]*goal[1]-mid[1]*goal[0]]), base = rot(turnBy, Math.acos(clamp(dot(mid, goal), -1, 1)));
   let best = world.floats ? 1e9 : -1;
   for (let i = 0; i < 36; i++) {
