@@ -45,9 +45,9 @@ A cubemap is a texture on the six sides of a cube around the planet. Unlike a fl
 
 ### 3. People move in
 
-`populate()` looks for a part of the world with plenty of land and puts the named cities there, related ones next to each other. Then it adds a few hundred unnamed towns, so the rest is not empty. Gas giants have no ground to build on; their cities stand on floating platforms.
+`populate()` looks for a part of the world with plenty of land and puts the named cities there, related ones next to each other. Then it adds a few hundred unnamed towns, so the rest is not empty.
 
-What a place looks like is up to the *form* of the world. On most worlds it is still `forms/city.js`: every city becomes a group of towers, and roads lead to its nearest neighbours if there is not too much water in between. On the default planet that is about 16,000 boxes, all drawn with **one** instanced draw call. On the ocean world it is `forms/island.js`: places are not put on the ground, they *are* the ground. On the star it is `forms/eruption.js`: a dark spot in the ground, and ribbons of plasma that rise from it. The windows are not geometry: the fragment shader decides per window whether the light is on, and fades to an average brightness when windows get smaller than a pixel. Otherwise the skyline would flicker.
+What a place looks like is up to the *form* of the world. On some worlds it is `forms/city.js`: every city becomes a group of towers, and roads lead to its nearest neighbours if there is not too much water in between. On the default planet that is about 16,000 boxes, all drawn with **one** instanced draw call. On the ocean world it is `forms/island.js`: places are not put on the ground, they *are* the ground. Storms on the gas giant (`storm.js`) and spires on the storm world (`spire.js`) shape the ground too, mushrooms (`mushroom.js`) grow on it. On three worlds the places leave the ground: moons in the ring (`moonlet.js`), pieces of the burst crust (`shard.js`), plates and gates around a bright core (`node.js`). On the star it is `forms/eruption.js`: a dark spot in the ground, and ribbons of plasma that rise from it. The windows are not geometry: the fragment shader decides per window whether the light is on, and fades to an average brightness when windows get smaller than a pixel. Otherwise the skyline would flicker.
 
 Finally the planet turns so that the named cities face the visitor: `start()` tries 36 rotations and keeps the best view.
 
@@ -221,6 +221,12 @@ One frame took 4 to 7 ms at 2880×1720 on an M5 Max, measured in December 2026 f
 | Size of towers | `n`, `h`, `w` in `forms/city.js` |
 | Islands, waves, beaches | `forms/island.js` |
 | Plasma, sunspots, boiling ground | `forms/eruption.js` |
+| Storms, clouds around them, lightning in their eyes | `forms/storm.js` |
+| Mushrooms, their shapes, spores, acid pools | `forms/mushroom.js`; the four colours they glow in are `caps` in `worlds.js` |
+| Moons, the ring, who floats in the opening view | `forms/moonlet.js`; colours of the moons are `moons` in `worlds.js` |
+| Pieces of the shattered world, how far they drift | `forms/shard.js`: `lift` in `build()` |
+| Spires, thunderclouds, how often lightning strikes | `forms/spire.js`: `EVERY` |
+| Plates, gates, beams of light | `forms/node.js` |
 | Camera, horizon, sun | `camera()` in `planet.js` |
 | Turning speed | `spin` of the world, or .011 radians per second in `tick()` |
 | Exposure | `uExp` at the end of `draw()` |
@@ -234,6 +240,7 @@ One frame took 4 to 7 ms at 2880×1720 on an M5 Max, measured in December 2026 f
 - **`pow()` of a negative number is undefined in GLSL.** Use `sq()`.
 - **`data-world` reads `earth-galaxy`** when there is a phenomenon, so CSS for one world needs `[data-world^=earth]`.
 - **`worlds.js` and the forms must be loaded before `planet.js`.**
+- **A value at the edge of a triangle can lie outside.** With multisampling a tiny triangle gets values far beyond its corners: `exp(-t)` becomes infinite, `pow()` of a negative number is no number, and bloom makes a white spot of it. Clamp such values first.
 - **Unused uniforms do not exist.** The GLSL compiler removes them, so `use()` checks for both `uEye` and `uR` before it sets the camera.
 - **The planet mesh winds counter-clockwise.** With `gl.CW` you look at the inside of the far, sunlit half, which is surprisingly hard to recognise.
 - **`wake()` does nothing until `texA` exists.** Without that check frames are drawn before the bake.
