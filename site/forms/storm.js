@@ -52,7 +52,7 @@ void main(){vec3 D=normalize(d),N0=normalize(uM*D),V=normalize(uEye-w),S=uSun*uM
  a.a=texture(tA,D).a;
  float h=a.a-SEA,mu=dot(N0,uSun),up=high(D,0.),open=hollow(D,up),deep=smoothstep(.3,.04,h)*smoothstep(.72,.95,spin),f=b.a-.5;
  vec3 n=normalize(a.rgb*2.-1.);n=normalize(n-(fine.xyz-D*dot(fine.xyz,D))*.22);vec3 N=normalize(uM*n);
- float sh=mu>-.12?mix(.3+.34*uNoon,1.,lit(D,up,S)):1.,crest=smoothstep(.3,.45,h);
+ float sh=mu>-.12?mix(.3,1.,lit(D,up,S)):1.,crest=smoothstep(.3,.45,h);
  vec3 c0=ramp(b.b+f*.12+fine.w*.13);c0=mix(c0,uPal[3],crest*.5);c0*=mix(vec3(1),vec3(.10,.045,.05),deep);
  vec3 sun=sunTint(mu)*uSunK*mix(1.,.5,smoothstep(1.5,3.,length(uEye)));float ml=max(dot(N,normalize(MOON)),0.),back=pow(max(dot(-V,uSun),0.),4.); // less sun for the whole globe, or white burns out
  vec3 c=c0*sun*(max(dot(N,uSun)*.8+.2,0.)*sh+back*.35*crest);

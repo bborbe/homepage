@@ -10,11 +10,11 @@
 const RADIUS = 2.4, WIND = 3.3, EDGE = 1.12; // WIND: how tightly the arms are wound; EDGE: half width of the map in radii
 
 (window.FORMS ||= {}).star = kit => {
-  const {gl, canvas, calm, small, HEAD, NOISE, NOON, FSQ, CAM, program, buffer, attrib, unit, use, target, empty, stage, order, random, dot, norm, cross, mix, clamp, rot, mul3, app, back} = kit;
+  const {gl, canvas, calm, small, HEAD, NOISE, FSQ, CAM, program, buffer, attrib, unit, use, target, empty, stage, order, random, dot, norm, cross, mix, clamp, rot, mul3, app, back} = kit;
   const {sin, cos, sqrt, max, min, abs, floor, log, tan, PI} = Math;
   const add = (a, b, k = 1) => [a[0] + b[0]*k, a[1] + b[1]*k, a[2] + b[2]*k];
   const P = {
-    map: program(FSQ, MAP(HEAD, NOISE)), grain: program(FSQ, GRAIN(HEAD, NOISE)), cloud: program(FSQ, CLOUD(HEAD, NOON)), lay: program(FSQ, LAY(HEAD)),
+    map: program(FSQ, MAP(HEAD, NOISE)), grain: program(FSQ, GRAIN(HEAD, NOISE)), cloud: program(FSQ, CLOUD(HEAD)), lay: program(FSQ, LAY(HEAD)),
     star: program(STARV(HEAD, CAM), STARF(HEAD)), orbit: program(ORBITV(HEAD, CAM), ORBITF(HEAD)), body: program(BODYV(HEAD, CAM), BODYF(HEAD, NOISE)),
   };
 
@@ -158,13 +158,12 @@ const RADIUS = 2.4, WIND = 3.3, EDGE = 1.12; // WIND: how tightly the arms are w
   function draw(time) {
     const px = canvas.height; gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.SRC_ALPHA);
     let u = use(P.lay); unit(0, gl.TEXTURE_2D, half.t, u.t); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
-    // light has no alpha and is added, the ink of the light theme has one and covers
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); u = use(P.star); unit(0, gl.TEXTURE_2D, map, u.tMap); gl.uniform1f(u.uPx, px); gl.uniform1f(u.uShy, shy()); gl.bindVertexArray(dots.vao); gl.drawArrays(gl.POINTS, 0, count);
+    gl.blendFunc(gl.ONE, gl.ONE); u = use(P.star); unit(0, gl.TEXTURE_2D, map, u.tMap); gl.uniform1f(u.uPx, px); gl.uniform1f(u.uShy, shy()); gl.bindVertexArray(dots.vao); gl.drawArrays(gl.POINTS, 0, count);
     const n = gather(time); if (!n) return;
     gl.bindBuffer(gl.ARRAY_BUFFER, ball.b); gl.bufferData(gl.ARRAY_BUFFER, list.subarray(0, n*16), gl.DYNAMIC_DRAW);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     u = use(P.body); gl.uniform1f(u.uT, time); gl.uniform1f(u.uGlow, 0); unit(0, gl.TEXTURE_3D, grain, u.tGrain); gl.uniform1f(u.uPx, px); gl.bindVertexArray(ball.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
-    gl.depthMask(false); gl.uniform1f(u.uGlow, 1); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+    gl.depthMask(false); gl.blendFunc(gl.ONE, gl.ONE); gl.uniform1f(u.uGlow, 1); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
     u = use(P.orbit); gl.bindVertexArray(rings.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, rings.n);
   }
 
@@ -206,15 +205,14 @@ float loud(vec3 p,int m,int o){float a=.5,s=0.,n=0.;for(int i=0;i<o;i++){s+=a*vm
 void main(){vec3 p=vec3(uv,uZ);float a=loud(p,4,4),b=loud(p+.31,5,4),c=0.,k=.5;int m=4;for(int i=0;i<4;i++){float v=1.-abs(vm(p*float(m)+.0,m)*2.-1.);c+=k*v*v;k*=.5;m*=2;}o=vec4(smoothstep(.2,.8,a),smoothstep(.2,.8,b),c,1);}`;
 
 // The light on its way through the disc. rgb: light, a: how much of what lies behind gets through
-// By day the same clouds are pigment instead of light: washes that take colour out of the paper, see `ink`
-const CLOUD = (HEAD, NOON) => HEAD + SHAPE + `in vec2 uv;out vec4 o;uniform sampler2D tMap;uniform highp sampler3D tGrain;uniform vec3 uEye,uR,uU,uF;uniform vec4 uLens;uniform mat3 uM;uniform int uSteps;uniform float uFar,uCone,uShy;uniform vec3 uOld,uYoung,uGas,uCore,uSmoke,uPigment[4];
-` + NOON + `const float TALL=.115; // half the height of the disc
+const CLOUD = HEAD => HEAD + SHAPE + `in vec2 uv;out vec4 o;uniform sampler2D tMap;uniform highp sampler3D tGrain;uniform vec3 uEye,uR,uU,uF;uniform vec4 uLens;uniform mat3 uM;uniform int uSteps;uniform float uFar,uCone,uShy;uniform vec3 uOld,uYoung,uGas,uCore,uSmoke;
+const float TALL=.115; // half the height of the disc
 vec4 at(vec2 p,float lod){vec4 m=textureLod(tMap,p/(RADIUS*EDGE)*.5+.5,lod);return m*m;}
-void main(){vec2 q=uv*2.-1.;vec3 v=normalize(uF+uR*(q.x-uLens.z)*uLens.x+uU*(q.y-uLens.w)*uLens.y),v0=v,e=uEye*uM;v=v*uM;
+void main(){vec2 q=uv*2.-1.;vec3 v=normalize(uF+uR*(q.x-uLens.z)*uLens.x+uU*(q.y-uLens.w)*uLens.y)*uM,e=uEye*uM;
  // the bulge is a soft ball: its light along the ray has a formula, half of it behind the disc
  vec3 B=vec3(1,1.45,1);vec3 be=e*B,bv=v*B;float l=length(bv);bv/=l;float tc=-dot(be,bv),b2=dot(be,be)-tc*tc;
  float ball=exp(-b2*15.)*.16+exp(-b2*90.)*1.1+exp(-b2*3.5)*.022;vec3 bulge=uCore*ball*uShy*smoothstep(-.4,.4,tc);tc/=l;
- vec3 c=bulge*.42,T=vec3(1),ink=uPigment[0]*(exp(-b2*22.)*.55+exp(-b2*4.)*.25);
+ vec3 c=bulge*.42,T=vec3(1);
  float iy=1./(abs(v.y)<1e-4?1e-4:v.y),ta=(TALL-e.y)*iy,tb=(-TALL-e.y)*iy,t0=max(min(ta,tb),.03),t1=max(ta,tb);
  float A=dot(v.xz,v.xz),hb=dot(e.xz,v.xz),D=hb*hb-A*(dot(e.xz,e.xz)-RADIUS*RADIUS*1.1);
  if(D>0.){D=sqrt(D);t0=max(t0,(-hb-D)/A);t1=min(t1,(-hb+D)/A);}else t1=0.;
@@ -228,7 +226,6 @@ void main(){vec2 q=uv*2.-1.;vec3 v=normalize(uF+uR*(q.x-uLens.z)*uLens.x+uU*(q.y
    float r=length(p.xz)/RADIUS,puff=g.r*.6+h.r*.4+(tiny-.42)*.45*close,y=p.y-(g.g-.45)*.11;
    float thin=exp(-y*y/(.0009+.0016*puff)),thick=exp(-abs(p.y)/(.045+.05*exp(-r*5.)))*smoothstep(TALL,TALL*.6,abs(p.y));
    float dust=(m.b+.06*m.g)*smoothstep(.42,.62,puff+m.b*.2)*thin*(.5+1.4*h.b),shade=0.;
-   if(uNoon>.5){ink+=ds*(uPigment[0]*m.r*thick*7.+uPigment[1]*m.g*thick*(.3+2.6*h.b*g.b)*34.+uPigment[2]*m.a*thin*(.2+1.5*puff*puff)*24.+uPigment[3]*dust*17.);continue;}
    // clouds are bright on the side of the core and in the light of young stars, dark on the other
    vec2 k=normalize(p.xz+1e-4)*.045;if(dust>.002)shade=clamp(.5+(m.b*puff-at(p.xz-k,wide+9.6).b*textureLod(tGrain,(p-vec3(k.x,-.02,k.y))*vec3(1.5,2.2,1.5),wide+7.).r)*4.5,.04,1.5);
    vec3 light=uOld*m.r*thick*mix(1.5,2.2,uFar)+uYoung*m.g*thick*(.12+2.4*h.b*h.b*g.b)*mix(4.6,9.,uFar)+uGas*m.a*thin*(.1+1.5*puff*puff)*mix(1.5,3.2,uFar);
@@ -237,8 +234,7 @@ void main(){vec2 q=uv*2.-1.;vec3 v=normalize(uF+uR*(q.x-uLens.z)*uLens.x+uU*(q.y
    c+=T*light*ds;T*=a;if(T.r<.02)break;}
   if(!passed)c+=T*bulge*.58;}
  else c+=bulge*.58;
- o=vec4(c*mix(1.,1.9,uFar),dot(T,vec3(.33)));
- if(uNoon>.5){ink*=mix(1.,1.4,uFar);vec3 p=exp(-ink/(1.+ink*.24));float a=min(p.r,min(p.g,p.b));o=vec4(heaven(v0)*(p-a),a);}}`; // what LAY adds and keeps makes paper times p
+ o=vec4(c*mix(1.,1.9,uFar),dot(T,vec3(.33)));}`;
 const LAY = HEAD => HEAD + `in vec2 uv;out vec4 o;uniform sampler2D t; // the mean of 3 by 3 pixels is free of the grain that CLOUD adds to hide its steps
 void main(){vec2 p=1./vec2(textureSize(t,0));o=(texture(t,uv+p)+texture(t,uv-p)+texture(t,uv+vec2(p.x,-p.y))+texture(t,uv+vec2(-p.x,p.y)))*.25;}`;
 
@@ -246,15 +242,14 @@ const STARV = (HEAD, CAM) => HEAD + SHAPE + CAM + `layout(location=0) in vec3 aP
 void main(){vec3 w=uM*aP;gl_Position=uVP*vec4(w,1);float d=gl_Position.w,s=aL.x*uPx*.0021/max(d,.12);vec4 m=textureLod(tMap,aP.xz/(RADIUS*EDGE)*.5+.5,2.);
  float k=aL.y*3.;c=mix(uTint[int(k)],uTint[min(int(k)+1,3)],fract(k))*min(1.,s*s)*(.35+aL.x)*1.5*uShy;
  c*=exp(-m.b*m.b*(aP.y<.0?3.4:.8))*smoothstep(.05,.3,d);gl_PointSize=clamp(s*1.7,1.4,uPx*.0045);}`;
-const STARF = HEAD => HEAD + `in vec3 c;out vec4 o;uniform float uNoon;void main(){vec2 q=gl_PointCoord*2.-1.;float d=dot(q,q);o=vec4(c*exp(-d*3.2)*max(1.-d,0.)*1.6,0);
- if(uNoon>.5){float a=clamp(max(c.r,c.b)*1.5,0.,.85)*smoothstep(1.,.5,d);o=vec4(vec3(.012,.022,.07)*a,a);}}`;
+const STARF = HEAD => HEAD + `in vec3 c;out vec4 o;void main(){vec2 q=gl_PointCoord*2.-1.;float d=dot(q,q);o=vec4(c*exp(-d*3.2)*max(1.-d,0.)*1.6,0);}`;
 
 // A square in the plane of the orbits with thin circles on it
 const ORBITV = (HEAD, CAM) => HEAD + CAM + `layout(location=0) in vec2 aP;layout(location=1) in vec4 iA;layout(location=2) in vec4 iB;layout(location=3) in vec4 iC;out vec2 q;flat out vec4 at;flat out float k;
 void main(){at=iC;float far=max(max(iC.x,iC.y),max(iC.z,iC.w))+.1;q=aP*far;vec3 x=normalize(cross(iB.xyz,vec3(0,0,1))),y=cross(iB.xyz,x);
  gl_Position=uVP*vec4(uM*(iA.xyz+(x*q.x+y*q.y)*iA.w),1);k=iB.w*smoothstep(.0035,.012,iA.w/gl_Position.w);}`;
-const ORBITF = HEAD => HEAD + `in vec2 q;flat in vec4 at;flat in float k;out vec4 o;uniform vec3 uOrbit;uniform float uNoon;
-void main(){float r=length(q),w=max(fwidth(r),1e-4),s=0.;for(int i=0;i<4;i++)if(at[i]>0.)s+=clamp(1.2-abs(r-at[i])/w,0.,1.);o=vec4(uOrbit*s*k*min(1.,.04/w),0);if(uNoon>.5){float a=min(s*k*min(1.,.04/w),1.)*.45;o=vec4(uOrbit*a,a);}}`;
+const ORBITF = HEAD => HEAD + `in vec2 q;flat in vec4 at;flat in float k;out vec4 o;uniform vec3 uOrbit;
+void main(){float r=length(q),w=max(fwidth(r),1e-4),s=0.;for(int i=0;i<4;i++)if(at[i]>0.)s+=clamp(1.2-abs(r-at[i])/w,0.,1.);o=vec4(uOrbit*s*k*min(1.,.04/w),0);}`;
 
 // Bodies: a square in front of each, and the sphere is computed per pixel. Drawn twice: solid, then what glows around it
 const BODYV = (HEAD, CAM) => HEAD + CAM + `layout(location=0) in vec2 aP;layout(location=1) in vec4 iA;layout(location=2) in vec4 iB;layout(location=3) in vec4 iC;layout(location=4) in vec4 iD;uniform float uGlow;
@@ -262,7 +257,7 @@ out vec3 w;flat out vec4 ball,look,lit,own;
 void main(){vec3 c=uM*iA.xyz,z=normalize(uEye-c),x=normalize(cross(vec3(0,1,0),z)),y=cross(z,x);float r=iA.w,wide=uGlow>.5?(iC.w>1.5?4.6:iC.w>.5?3.6:1.6):max(iB.y,1.)*1.06+.02;
  ball=vec4(c,r);look=iB;lit=iC;own=iD;w=c+z*r+(x*aP.x+y*aP.y)*r*wide;gl_Position=uVP*vec4(w,1);}`;
 const BODYF = (HEAD, NOISE) => HEAD + NOISE + `in vec3 w;flat in vec4 ball,look,lit,own;out vec4 o; // own: axis, a number of its own
-uniform vec3 uEye,uTone[36],uFill;uniform mat3 uM;uniform float uT,uGlow,uPx,uNoon;uniform highp sampler3D tGrain;
+uniform vec3 uEye,uTone[36],uFill;uniform mat3 uM;uniform float uT,uGlow,uPx;uniform highp sampler3D tGrain;
 float crater(vec3 p){ivec3 c=ivec3(floor(p));vec3 f=fract(p);float s=0.;for(int k=0;k<27;k++){ivec3 g=ivec3(k%3,k/3%3,k/9)-1;if(hash(c+g+91)>.45)continue;vec3 h=hash3(c+g);float R=.15+.35*h.y*h.z,d=length(vec3(g)+.15+.7*h-f)/R;s+=R*(-(1.-smoothstep(.5,1.,d))*.9+.5*exp(-sq((d-1.05)*4.)));}return s;}
 // height of the ground and the place in the palette, 0 to 2
 vec2 ground(int k,vec3 s,int n){
@@ -274,9 +269,6 @@ vec2 ground(int k,vec3 s,int n){
 vec3 ramp(int k,float x){x=clamp(x,0.,1.999);int i=int(x);return mix(uTone[k*3+i],uTone[k*3+i+1],smoothstep(0.,1.,x-float(i)));}
 void main(){vec3 v=normalize(w-uEye),oc=uEye-ball.xyz,near=oc-v*dot(oc,v);float r=ball.w,h=length(near)/r,px=max(fwidth(h),1e-4);int k=int(look.x+.5);bool sun=lit.w>.5;
  vec3 L=normalize(uM*lit.xyz+1e-6),axis=own.xyz;
- if(uGlow>.5&&uNoon>.5){ // by day a sun has engraved rays, long and short in turn, and nothing else glows
-  if(!sun||h<1.)discard;float n=lit.w>1.5?32.:16.,x=atan(near.y,near.x)/6.2832*n,i=floor(x),f=abs(fract(x)-.5),to=mod(i,2.)<.5?1.95:1.5,wide=.42*(1.-(h-1.12)/(to-1.12)),e=max(fwidth(h)*n/6.,.02);
-  float a=smoothstep(e,-e,f-wide)*smoothstep(1.1,1.12+px,h)*smoothstep(.12,.03,px);o=vec4(uTone[k*3]*a,a)*.85;return;}
  if(uGlow>.5){
   if(sun){ // corona with rays that drift slowly, dying out towards the edge of the square
    float edge=lit.w>1.5?4.6:3.6,out1=max(h-1.,0.),f=smoothstep(edge,edge*.35,h);vec3 d=normalize(near)*uM;float ray=textureLod(tGrain,d*.62+vec3(0,uT*.006,own.w*.1),0.).r;
@@ -303,7 +295,7 @@ void main(){vec3 v=normalize(w-uEye),oc=uEye-ball.xyz,near=oc-v*dot(oc,v);float 
    float al=band*smoothstep(0.,.08,x)*smoothstep(1.,.93,x)*.85;bool front=h>1.||t<-dot(oc,v);
    float dark=dot(p,L)<0.?smoothstep(.9,1.05,length(p-L*dot(p,L))):1.;vec3 col=mix(uTone[k*3+2],uTone[k*3+1],vn(vec3(R*9.,7.,own.w)))*(.35+1.35*dark);
    if(front)c=vec4(col*al,al)+c*(1.-al);else c+=vec4(col*al,al)*(1.-c.a);}}
- if(c.a<.02)discard;c.rgb*=look.w;if(uNoon>.5&&h<1.+px)c.rgb*=mix(1.,.12,smoothstep(1.-max(px*2.2,.045),1.-max(px,.02),h));o=c;}`; // with an outline in ink
+ if(c.a<.02)discard;c.rgb*=look.w;o=c;}`;
 
 // How links run here, see ARC in arcs.js: bridges that rise a little over the disc, lower while nobody asks, and rings around the bodies
 const LINKS = {

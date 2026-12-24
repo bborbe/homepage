@@ -23,7 +23,6 @@ import serve
 from browser import launch, planet, until
 
 WORLDS = "earth ice lava gas ringed toxic desert storm ocean shattered sun asteroid aurora energy galaxy".split()
-DAYLIT = "earth storm sun".split()  # without a GPU only these are measured in the light theme, and only at the top of the page: what everybody sees first, the darkest, the busiest
 DESKTOP, PHONE = (1440, 860), (390, 844)
 AXE = Path(importlib.util.find_spec("axe_playwright_python").origin).with_name("axe.min.js")
 
@@ -60,7 +59,7 @@ HIDE_TEXT = """() => {
   const texts = [], walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (walk.nextNode()) {
     const node = walk.currentNode, e = node.parentElement, css = getComputedStyle(e);
-    if (!node.data.trim() || css.visibility !== 'visible' || e.closest('script,[hidden],legend,details:not([open])>:not(summary)')) continue;
+    if (!node.data.trim() || css.visibility !== 'visible' || e.closest('script,[hidden],details:not([open])>:not(summary)')) continue;
     const range = document.createRange(); range.selectNodeContents(node);
     const lines = [...range.getClientRects()].filter(r => r.width > 1 && r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth).map(r => [r.x, r.y, r.width, r.height]);
     if (lines.length) texts.push({text: node.data.trim().slice(0, 30), colour: css.color.match(/[\\d.]+/g).slice(0, 3).map(Number), lines, e});
@@ -86,17 +85,6 @@ LOWEST_CONTRAST = """async ([picture, texts, spare]) => {
   }
   return worst;
 }"""
-
-# The theme and what depends on it. `born` was noted when <body> appeared, which is before anything can be painted
-THEME = """() => {
-  const css = getComputedStyle(document.documentElement), box = document.getElementById('theme'), theme = c => c.match(/\\d+/g).slice(0, 3).reduce((a, b) => a + +b, 0) > 380 ? 'light' : 'dark';
-  const bars = [...document.querySelectorAll('meta[name=theme-color]')].map(m => theme(m.content.slice(1).match(/../g).map(x => parseInt(x, 16)).join()));
-  return {theme: document.documentElement.dataset.theme, born: window.born, choice: document.querySelector('#theme :checked').value, controls: css.colorScheme,
-    page: theme(css.backgroundColor), bar: [...new Set(bars)].join(' and '),
-    shown: box.getClientRects().length > 0};
-}"""
-NOTE_BIRTH = """new MutationObserver((_, o) => { if (document.body) { window.born = document.documentElement.dataset.theme ?? 'none'; o.disconnect(); } }).observe(document, {childList: true, subtree: true})"""
-NO_STORAGE = """Object.defineProperty(window, 'localStorage', {get() { throw new DOMException('denied', 'SecurityError'); }})"""
 
 NO_DRAWING = """() => {
   for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced'])
@@ -137,6 +125,17 @@ LINKS = """async () => {
 }"""
 
 
+# ... and how many it has to be, four fifths of what it is with every link: opening view, whole globe
+LINKED = {
+    "earth": (17200, 4500), "ice": (10500, 2800), "lava": (19100, 5100), "gas": (15900, 2100), "ringed": (6000, 1500),
+    "toxic": (8500, 3200), "desert": (16700, 1700), "storm": (10900, 3100), "ocean": (29400, 6300), "shattered": (17500, 3600),
+    "sun": (50100, 8700), "asteroid": (11100, 2300), "aurora": (15400, 2800), "energy": (9500, 4400), "galaxy": (35900, 11400),
+}
+
+# "New planet" takes the worlds from the end of a shuffled list. Without shuffling the first one is the galaxy, then always the same
+NO_CHANCE = """() => { let calls = 0, x = 7; Math.random = () => calls++ < 14 ? .999999 : (x = x*48271 % 2147483647)/2147483647; }"""
+
+
 def contrast(picture):
     mean = sum(picture) / len(picture)
     return (sum((v - mean) ** 2 for v in picture) / len(picture)) ** .5
@@ -154,8 +153,8 @@ class Test:
         self.patience = 90 if self.software else 20  # seconds, the limit for a single wait
         self.problems, self.contexts = [], []
 
-    def open(self, path="/", size=(960, 600), motion=True, browser=None, allow=None, script="", **options):
-        """A new page. `allow` is the part of one console message that is expected, `script` runs before those of the page."""
+    def open(self, path="/", size=(960, 600), motion=True, browser=None, allow=None, **options):
+        """A new page. `allow` is the part of one console message that is expected."""
         context = (browser or self.browser).new_context(
             viewport={"width": size[0], "height": size[1]},
             reduced_motion="no-preference" if motion else "reduce", **options)
@@ -176,7 +175,7 @@ class Test:
         context.on("console", on_console)
         context.on("weberror", lambda e: self.problems.append(f"uncaught exception: {e.error}"))
         context.on("request", on_request)
-        context.add_init_script(ONLY_NUMBERS + ";" + script)
+        context.add_init_script(ONLY_NUMBERS)
         page = context.new_page()
         response = page.goto(self.address + path)
         page.status = response.status
@@ -343,105 +342,13 @@ class Test:
         self.at_home(page, "cut back to the planet", sameDocument=True)
         self.expect(difference(before, self.picture(page)) < 1, "the planet is not back")
 
-    def themed(self, page, what, theme, choice, born=None):
-        """The page, its native controls, the bar of the browser and the buttons agree on this theme."""
-        wanted = {"theme": theme, "choice": choice, "controls": theme, "page": theme, "bar": theme, "shown": True} | ({"born": born} if born else {})
-        for _ in range(20):  # the browser tells about a change of the system a little later
-            found = page.evaluate(THEME)
-            wrong = {key: found[key] for key, value in wanted.items() if found[key] != value}
-            if not wrong:
-                return
-            page.wait_for_timeout(50)
-        self.expect(False, f"{what}: expected {wanted}, but {wrong}")
-
-    def check_theme(self):
-        """System, Light, Dark: chosen, remembered, there before the first paint, and following the system only in System."""
-        script = NOTE_BIRTH + (f";({NO_DRAWING})()" if self.software else "")  # nobody looks at the planet here
-        for path in ("/", "/impressum", "/nothing-here"):
-            page = self.open(path, (320, 480) if self.software else (960, 600), motion=False, color_scheme="dark", script=script, allow="status of 404")
-            self.themed(page, f"{path} at first", "dark", "system", born="dark")
-            page.emulate_media(color_scheme="light")
-            self.themed(page, f"{path}: the system turns light", "light", "system")
-            for label in page.locator("#theme label").all():
-                box = label.bounding_box()
-                self.expect(box["width"] >= 44 and box["height"] >= 44, f"{path}: too small for a finger: {box}")
-            page.get_by_role("radio", name="Dark").check()
-            self.themed(page, f"{path}: Dark on a light system", "dark", "dark")
-            page.reload()
-            self.themed(page, f"{path}: Dark after a reload", "dark", "dark", born="dark")
-            page.get_by_role("radio", name="Dark").focus()
-            page.keyboard.press("ArrowLeft")
-            self.themed(page, f"{path}: Light with the arrow key", "light", "light")
-            page.emulate_media(color_scheme="dark")
-            self.themed(page, f"{path}: Light stays when the system turns dark", "light", "light")
-            page.get_by_role("radio", name="System").check()
-            self.themed(page, f"{path}: back to System", "dark", "system")
-            page.reload()
-            self.themed(page, f"{path}: System after a reload", "dark", "system", born="dark")
-        page = self.open("/impressum", motion=False, color_scheme="dark", script=NO_STORAGE)
-        page.get_by_role("radio", name="Light").check()
-        self.themed(page, "without storage", "light", "light")
-        page = self.open("/nothing-here", color_scheme="dark", allow="status of 404")
-        page.evaluate("for (const theme of ['light', 'dark', 'light']) document.querySelector(`#theme [value=${theme}]`).click()")
-        self.themed(page, "three quick choices, with fading", "light", "light")
-
-    def check_theme_keeps_the_view(self):
-        """A change of theme moves nothing: the light planet is the one a light page would have shown, and dark comes back unchanged."""
-        size, path = (320, 240) if self.software else (960, 600), "/?seed=1862&city=errors"
-        page = self.open(path, size, motion=False, color_scheme="dark")
-        light = self.open(path, size, motion=False, color_scheme="light")
-        for p in (page, light):
-            planet(p, self.patience)
-            p.evaluate("scrollTo(0, 150)")
-            p.wait_for_timeout(300)
-        choose = "theme => document.querySelector(`#theme [value=${theme}]`).click()"  # Playwright's own click would scroll to the button
-        what = "() => [scrollY, location.href, document.getElementById('caption').dataset.name, document.getElementById('pause').textContent]"
-        state, before = page.evaluate(what), self.picture(page)
-        page.evaluate(choose, "light")
-        by_day = self.picture(page, unlike=before)
-        self.expect(sum(by_day) / len(by_day) > 140, "the planet stays dark in the light theme")
-        self.expect(difference(by_day, self.picture(light)) < .02, "the planet differs from one that was light from the start")
-        self.expect(page.evaluate(what) == state, f"the view was {state} and is {page.evaluate(what)}")
-        page.evaluate(choose, "dark")
-        self.expect(difference(before, self.picture(page, unlike=by_day)) < .02, "the dark planet is not back")
-
-    def check_light_worlds(self):
-        """By day, too, no two worlds look alike, and text is readable on each: in low orbit, beside the whole globe, on the moon."""
-        pictures = {}
-        for world in DAYLIT if self.software else WORLDS:
-            for size in [(960, 600)] if self.software else [DESKTOP, PHONE]:
-                where = f"{world} {size[0]}x{size[1]}"
-                page = self.open(f"/?type={world}", size, motion=False, color_scheme="light")
-                planet(page, self.patience)
-                shown = page.evaluate(STATE)["world"]
-                self.expect(shown == world, f"{where}: the page shows {shown}")
-                picture = self.picture(page)
-                if size != PHONE:
-                    for other in pictures:
-                        self.expect(difference(picture, pictures[other]) > 5, f"by day {world} looks like {other}")
-                    pictures[world] = picture
-                if world == WORLDS[0]:
-                    self.accessible(page)
-                self.readable(page, where)
-                for screens in () if self.software else (1.05,) if size == PHONE else (.35, 1.05):
-                    page.evaluate("screens => scrollTo(0, innerHeight * screens)", screens)
-                    page.wait_for_timeout(200)
-                    self.readable(page, f"{where}, {screens} screens down")
-                if not self.software:
-                    page.evaluate("document.querySelector('footer a').click()")
-                    self.on_moon(page, where)
-                    self.moon(page)
-                    page.wait_for_timeout(600)  # the text fades in
-                    self.readable(page, f"{where}, Impressum")
-                page.context.close()
-
-    def check_dark_worlds(self):
-        """In the dark theme text is readable beside the whole globe, where it comes closest to something bright."""
+    def check_readable(self):
+        """Text is readable beside the whole globe, where it comes closest to something bright."""
         if self.software:
-            return  # check_light_worlds takes long enough there
+            return
         for world in WORLDS:
             for size in ((1280, 800), PHONE):
-                page = self.open(f"/?type={world}&sky=none", size, motion=False, color_scheme="dark")
+                page = self.open(f"/?type={world}&sky=none", size, motion=False)
                 planet(page, self.patience)
                 for screens in (1.05, 1.6):
                     page.evaluate("screens => scrollTo(0, innerHeight * screens)", screens)
@@ -456,7 +363,7 @@ class Test:
         for world in WORLDS:
             page = self.open(f"/?type={world}&sky=none&city=agent", motion=False)
             planet(page, self.patience)
-            for screens, least in ((0, 4000), (1.05, 1000)):
+            for screens, least in zip((0, 1.05), LINKED[world]):
                 page.evaluate("screens => scrollTo(0, innerHeight * screens)", screens)
                 page.wait_for_timeout(300)
                 changed = page.evaluate(LINKS)
@@ -467,8 +374,9 @@ class Test:
         """A world looks the same whatever was shown before: "New planet" leaves nothing behind."""
         if self.software:
             return
-        page = self.open("/?type=ringed", motion=False)
+        page = self.open("/?type=ringed", motion=False)  # its places stand highest, and the galaxy comes next
         planet(page, self.patience)
+        page.evaluate(NO_CHANCE)
         for _ in WORLDS:
             before = page.url
             page.click("#other")
@@ -481,15 +389,6 @@ class Test:
             self.expect(differs < 1, f"{page.evaluate(STATE)['world']} at {urlsplit(page.url).query} depends on the worlds before it: {differs:.1f}")
             fresh.context.close()
 
-    def check_small_windows(self):
-        """The switch for the theme never touches the name."""
-        for size in ((320, 568), (320, 200), (360, 560), (375, 548), (390, 844), (640, 400), (900, 600), (1280, 720)):
-            page = self.open(size=size, motion=False, script=f"({NO_DRAWING})()")
-            for theme in page.locator("#theme span").all():
-                a, b = theme.bounding_box(), page.locator("h1").first.evaluate("e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().toJSON(); }")
-                self.expect(a["y"] + a["height"] <= b["y"] or a["x"] >= b["right"], f"{size[0]}x{size[1]}: the switch {a} covers the name {b}")
-            page.context.close()
-
     def check_lost_planet(self):
         """If the graphics context is lost, the buttons of the planet go with it and the text stays."""
         page = self.open(motion=False, allow="CONTEXT_LOST")
@@ -499,6 +398,15 @@ class Test:
         until(page, "!document.documentElement.classList.contains('live')", "the end of the planet", self.patience)
         self.expect(not page.locator("#guide").is_visible(), "without a planet: buttons that do nothing")
         self.at_home(page, "homepage without its planet")
+        page = self.open(allow="CONTEXT_LOST")
+        planet(page, self.patience)
+        page.evaluate("window.marked = true")
+        page.evaluate("document.querySelector('footer a').click()")
+        self.on_moon(page, "arrival on the moon", sameDocument=True)
+        page.evaluate("document.getElementById('planet').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()")
+        until(page, "!document.documentElement.classList.contains('live')", "the end of the moon", self.patience)
+        page.go_back()
+        self.at_home(page, "Back without a planet", sameDocument=True)
 
     def check_flight(self):
         """The animated flight to the Impressum and back, with Back, Escape and the link."""
@@ -539,11 +447,6 @@ class Test:
             shown = page.get_by_role("heading", name=heading, exact=True).count()
             self.expect(shown, f"without JavaScript: {heading} is missing")
         self.expect(not page.locator("#controls").is_visible(), "without JavaScript: buttons that do nothing")
-        self.expect(not page.locator("#theme").is_visible(), "without JavaScript: a choice of theme that does nothing")
-        for theme, low, high in (("light", 200, 255), ("dark", 0, 20)):
-            page.emulate_media(color_scheme=theme)
-            colour = page.evaluate("getComputedStyle(document.documentElement).backgroundColor.match(/\\d+/g).map(Number)")
-            self.expect(all(low <= c <= high for c in colour[:3]), f"without JavaScript: {colour} on a {theme} system")
         page.click("footer a")
         page.wait_for_url("**/impressum")
         self.expect(page.locator("#impressum h1").is_visible(), "without JavaScript: no Impressum")
@@ -555,10 +458,6 @@ class Test:
         """The CSS planet stays, and links are plain links. Accessibility of all three pages."""
         browser = self.playwright.chromium.launch(channel="chromium", args=["--disable-3d-apis"])
         try:
-            for path in ("/", "/impressum"):
-                page = self.open(path, browser=browser, size=DESKTOP, color_scheme="light")
-                self.accessible(page)
-                self.readable(page, f"{path} without WebGL by day")
             page = self.open(browser=browser, size=DESKTOP)
             self.expect(page.evaluate("!document.createElement('canvas').getContext('webgl2')"), "WebGL is still on")
             self.at_home(page, "homepage without WebGL")

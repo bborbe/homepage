@@ -23,8 +23,8 @@ void main(){vec3 T=normalize(cross(vec3(.02,1.,.01),aD)),B=cross(aD,T),q=normali
   a=(aL.y-.5)*.34*smoothstep(.02,.12,lift)+.012*sin(uT*.21+aL.y*70.),s=sin(a),c=cos(a),g=aL.y*19.;
  vec3 x=T*cos(g)+B*sin(g),mid=aD*(1.+lift),r=q*(1.+lift+h)-mid;r=r*c+cross(x,r)*s+x*dot(x,r)*(1.-c); // every piece has tipped over a little
  up=uM*(q*c+cross(x,q)*s+x*dot(x,q)*(1.-c));w=uM*(mid+r);gl_Position=uVP*vec4(w,1);}`;
-const PIECE_F = HEAD + NOISE + SLOPE + CAM + LIT + kit.NOON + `in vec3 w,l,up;in vec2 at;flat in vec2 id;out vec4 o;uniform vec3 uPal[6],uGlow[3],uFill,uHaze;uniform float uSunK,uGlowK,uT;
-void main(){float gone=faded();if(gone>.98)discard;vec2 e=clamp(at,0.,1.);vec3 U=normalize(up),v=w-uEye; // at the edge of a tiny triangle at can lie far outside
+const PIECE_F = HEAD + NOISE + SLOPE + CAM + LIT + `in vec3 w,l,up;in vec2 at;flat in vec2 id;out vec4 o;uniform vec3 uPal[6],uGlow[3],uFill,uHaze;uniform float uSunK,uGlowK,uT;
+void main(){vec2 e=clamp(at,0.,1.);vec3 U=normalize(up),v=w-uEye; // at the edge of a tiny triangle at can lie far outside
  float far=length(v),px=length(fwidth(l));v/=far;vec3 F=normalize(cross(dFdx(w),dFdy(w)));if(dot(F,v)>0.)F=-F;
  float top=1.-smoothstep(.0,.06,e.y),edge=e.x,named=step(0.,id.y);vec3 z=l+U*e.y*.02;
  vec4 s=vec4(0);float f=95.,k=.5;for(int i=0;i<4;i++){float keep=1.-smoothstep(.2,.9,px*f);if(keep<=0.)break;vec4 n=nd(z*f+uSeed);float a=n.w*2.-1.;s+=vec4(n.xyz*2.*sign(a),abs(a)-.4)*k*keep;f*=2.2;k*=.62;}
@@ -39,7 +39,7 @@ void main(){float gone=faded();if(gone>.98)discard;vec2 e=clamp(at,0.,1.);vec3 U
  float crack=1.-abs(vn(z*46.+s.xyz*.05)*2.-1.),rim=exp(-edge*mix(520.,300.,named))*top,vein=smoothstep(.86,1.,crack)*exp(-edge*60.)*top;
  float heat=glow*glow*(.2+.8*smoothstep(.35,.8,vn(z*30.)+s.w*.6))+rim*(.35+.4*named)*(.15+1.5*smoothstep(.38,.75,vn(l*26.+3.)*.7+crack*.3))+vein*.45*named;heat*=.88+.12*sin(uT*.8+id.x*40.);
  c+=(uGlow[0]*heat*.8+uGlow[1]*heat*heat*.45+uGlow[2]*heat*heat*heat*.2)*uGlowK;
- o=vec4(mix(mix(c,heaven(v),gone),uHaze*2.2,.55*(1.-exp(-max(far-.25,0.)*.55))*smoothstep(3.,1.6,length(uEye))),1);}`;
+ o=vec4(mix(c,uHaze*2.2,.55*(1.-exp(-max(far-.25,0.)*.55))*smoothstep(3.,1.6,length(uEye))),1);}`;
 
 /* ---------- geometry ---------- */
 // The part of the ball that is closer to one place than to all others; `reach` moves the borders. Points on the plane that touches the ball there.
