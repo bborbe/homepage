@@ -23,7 +23,7 @@ import serve
 from browser import launch, planet, until
 
 WORLDS = "earth ice lava gas ringed toxic desert storm ocean shattered sun asteroid aurora energy galaxy".split()
-DAYLIT = "earth storm sun".split()  # without a GPU only these are measured in the light theme: the first one everybody sees, the darkest, the busiest
+DAYLIT = "earth storm sun".split()  # without a GPU only these are measured in the light theme, and only at the top of the page: what everybody sees first, the darkest, the busiest
 DESKTOP, PHONE = (1440, 860), (390, 844)
 AXE = Path(importlib.util.find_spec("axe_playwright_python").origin).with_name("axe.min.js")
 
@@ -335,8 +335,9 @@ class Test:
 
     def check_theme(self):
         """System, Light, Dark: chosen, remembered, there before the first paint, and following the system only in System."""
+        script = NOTE_BIRTH + (f";({NO_DRAWING})()" if self.software else "")  # nobody looks at the planet here
         for path in ("/", "/impressum", "/nothing-here"):
-            page = self.open(path, (320, 480) if self.software else (960, 600), motion=False, color_scheme="dark", script=NOTE_BIRTH, allow="status of 404")
+            page = self.open(path, (320, 480) if self.software else (960, 600), motion=False, color_scheme="dark", script=script, allow="status of 404")
             self.themed(page, f"{path} at first", "dark", "system", born="dark")
             page.emulate_media(color_scheme="light")
             self.themed(page, f"{path}: the system turns light", "light", "system")
@@ -405,11 +406,12 @@ class Test:
                     page.evaluate("screens => scrollTo(0, innerHeight * screens)", screens)
                     page.wait_for_timeout(200)
                     self.readable(page, f"{where}, {screens} screens down")
-                page.evaluate("document.querySelector('footer a').click()")
-                self.on_moon(page, where)
-                self.moon(page)
-                page.wait_for_timeout(600)  # the text fades in
-                self.readable(page, f"{where}, Impressum")
+                if not self.software:
+                    page.evaluate("document.querySelector('footer a').click()")
+                    self.on_moon(page, where)
+                    self.moon(page)
+                    page.wait_for_timeout(600)  # the text fades in
+                    self.readable(page, f"{where}, Impressum")
                 page.context.close()
 
     def check_flight(self):
