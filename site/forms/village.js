@@ -19,6 +19,7 @@ vec3 ground(vec3 d,vec2 f){
  for(int i=0;i<8;i++){Place p;if(!place(d,i,p))break;if(!p.named)continue;float r=length((d-p.d)/p.reach+v*.35);
   level=max(level,smoothstep(1.,.55,r));home=max(home,exp(-r*r*2.6)*(.45+.55*p.size)*smoothstep(1.25,.9,r));}
  h=h>0.?mix(h,min(h,.012+h*.22),level):mix(h,h*.6,level);                              // villages stand on gentle ground
+ if(h>.28)h=.28+.21*(1.-exp((.28-h)/.21));                                              // no summit is cut off flat
  float firs=smoothstep(.17,.06,h)*smoothstep(.004,.014,h)*smoothstep(.42,.58,vn(d*19.+uSeed)*.6+v.z+.22);
  return vec3(SEA+clamp(h,-.45,.495),firs,home);}`;
 
@@ -32,11 +33,11 @@ vec3 bend(vec3 N,vec3 p,float t){vec3 a=dFdx(p),b=dFdy(p),r=cross(b,N),s=cross(N
  return normalize(abs(k)*N-sign(k)*(dFdx(t)*r+dFdy(t)*s));}
 void main(){vec3 D=normalize(d);vec4 a=texture(tA,D),b=texture(tB,D);float px=length(fwidth(D)),h=a.a-SEA,up=high(D,0.),close=smoothstep(.0018,.0004,px),f=b.a-.5;
  vec3 n0=normalize(a.rgb*2.-1.),N0=normalize(uM*D),V=normalize(uEye-w),S=uSun*uM,M=normalize(MOON)*uM;float mu=dot(N0,uSun),steep=1.-dot(n0,D);
- float land=smoothstep(-.0015,.0015,h+f*.004),warm=textureLod(tB,D,2.).r,wide=textureLod(tB,D,4.5).r,afar=smoothstep(1.5,3.,length(uEye));vec3 c=vec3(0),sun=sunTint(mu)*uSunK*mix(1.,.6,afar);
+ float land=smoothstep(-.0015,.0015,h+f*.004),warm=textureLod(tB,D,2.).r,wide=textureLod(tB,D,4.5).r,afar=smoothstep(1.5,3.,length(uEye));vec3 c=vec3(0),sun=sunTint(mu)*uSunK*mix(1.,.8,afar);
  vec3 away=normalize(-V-N0*dot(-V,N0)); // along the ground, towards the aurora on the horizon
  if(land>0.){
   float drift=vn(vec3(D.x*70.,D.y*190.,D.z*70.)+b.a*4.),grit=vn(D*1400.),stone=ridge(D*150.+uSeed,3);
-  float snow=smoothstep(.40,.20,steep+f*.30+stone*.10-.22*afar)*smoothstep(-.001,.006,h+f*.01);
+  float snow=smoothstep(.50,.26,steep+f*.30+stone*.12-.30*afar)*smoothstep(-.001,.006,h+f*.01);
   vec3 N=bend(normalize(uM*n0),w,(drift*.0006*snow+stone*.0013*(1.-snow)+grit*.0001)*close);
   vec3 g=mix(mix(uPal[0],uPal[1],stone)*(.5+b.a),mix(uPal[3],uPal[5],drift*.6+b.a*.5),snow);g=mix(g,uPal[0]*.8,b.b*.30*(.5+b.a));
   float open=.25+.75*hollow(D,up),ml=max(dot(N,uM*M),0.);ml*=.2+.8*lit(D,up,M);
@@ -133,7 +134,7 @@ function build(places, rnd) {
 const show = (q, what, shape) => { cubes(use(q)); gl.bindVertexArray(what.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, shape.length/3, what.n); };
 return {
   sites: {reach: p => p.name ? p.size ? .034 + .040*p.size : .022 : 0, gap: p => .056 + .095*p.size, small: named => named + 210, smallGap: .040},
-  ground, surface, build,
+  ground, surface, build, links: {beacon: .5},
   solid() { show(house, homes, HOME); show(tower, lights, LIGHT); show(fir, firs, FIR); },
   glow(time) { const u = use(ray); cubes(u); gl.uniform3fv(u.uAt, at); gl.uniform1f(u.uT, time); gl.bindVertexArray(rays.vao); gl.drawArrays(gl.TRIANGLES, 0, 12); },
   over(time) { const u = use(smoke); cubes(u); gl.uniform1f(u.uT, time); gl.uniform3f(u.uSeed, 3, 5, 7); gl.bindVertexArray(plumes.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, (STEPS + 1)*2, plumes.n); },

@@ -37,7 +37,7 @@ void main(){vec3 D=normalize(d);vec4 a=texture(tA,D),b=texture(tB,D);float px=le
  vec3 n0=normalize(a.rgb*2.-1.),V=normalize(uEye-w),S=uSun*uM,M=normalize(MOON)*uM,P=D*(1.+high(D,4.));
  // gravel and small craters, too fine for the textures
  float stone=ridge(P*120.+uSeed,4),grit=vn(D*1100.),dent=0.;
- for(int k=0;k<2;k++){vec3 q=P*(k==0?95.:230.)+uSeed,i=floor(q);float r=length(fract(q)-.5+(vec3(h1(i),h1(i+3.),h1(i+7.))-.5)*.4)/(.16+.16*h1(i+11.));dent+=step(.45,h1(i+5.))*(exp(-pow((r-1.)*3.,2.))*.5-smoothstep(1.,.5,r))*(k==0?1.:.45);}
+ if(close>0.)for(int k=0;k<2;k++){vec3 q=P*(k==0?95.:230.)+uSeed,i=floor(q);float r=length(fract(q)-.5+(vec3(h1(i),h1(i+3.),h1(i+7.))-.5)*.4)/(.16+.16*h1(i+11.));dent+=step(.45,h1(i+5.))*(exp(-pow((r-1.)*3.,2.))*.5-smoothstep(1.,.5,r))*(k==0?1.:.45);}
  float relief=(stone*.0016+grit*.00022+dent*.0011*(1.-.8*b.r))*close;vec3 N=bend(normalize(uM*n0),w,relief);
  float bare=smoothstep(.30,.65,1.-dot(n0,D)+f*.4)*(1.-.7*b.r),tone=fbm(D*3.4+uSeed.yzx,4);
  vec3 g=mix(ramp(.34+f*1.0+(tone-.5)*1.1+stone*.16),mix(uPal[0],uPal[2],stone),bare*.75);g=mix(g,vec3(.23,.14,.08)*(.6+b.a),smoothstep(.52,.66,tone+f*.3)*.65); // rust
@@ -116,7 +116,7 @@ function build(places, rnd) {
 }
 return {
   sites: {reach: p => p.name ? p.size ? .070 + .075*p.size : .034 + .014*p.luck : 0, gap: p => .066 + .115*p.size, small: named => named},
-  ground, surface, build,
+  ground, surface, build, links: {beacon: .5},
   solid() {
     cubes(use(beam)); gl.bindVertexArray(beams.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 30, beams.n);
     if (rocks.n) { use(rock); gl.uniform3f(rock.u.uSeed, 3, 5, 7); gl.bindVertexArray(rocks.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36*N*N, rocks.n); }
