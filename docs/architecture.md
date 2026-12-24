@@ -4,8 +4,6 @@ The page is static HTML. Behind the text lies one `<canvas>`, and a few plain Ja
 
 ## The split: content here, planet there
 
-> **Not finished yet:** `content/cities.json`, `site/cities.js` and `site/page.js` are the target. Today the generated list is `site/repos.js`, and labels, groups and addresses are still in `planet.js`.
-
 The renderer draws a list of places. It does not know that a place is a repository, that there is such a thing as GitHub, or what a click should open.
 
 ```text
@@ -110,6 +108,15 @@ The address is real: `/impressum` also works when opened directly, bookmarked or
 | No JavaScript, no WebGL, a shader error, or the fetch fails | Two normal pages with normal links |
 | Ctrl, Cmd or middle click | What the browser always does |
 | `prefers-reduced-motion` | A cut instead of a flight |
+
+## Cities, arcs and label (arcs.js)
+
+- **Sites.** `populate()` places the first city, then everything linked with it, then the tour, then the most used. So the neighbourhood of the first city is around it. Size grows with the logarithm of how often a city is used.
+- **Opening view.** `arcs.front()` says where the first city should stand: beside the links, or low in the gap between title and links on a phone, where it also lowers the horizon. `opening()` then tries 72 turns around that point and scores skyline, horizon, linked cities in sight and water. Worlds with `floats` keep their designed position and place the first city there.
+- **Drawing.** All arcs and beacons are one instanced draw call. Two slots: the current city and the one fading out. Colours are in `HUES`, per kind of world, and nowhere else; the label gets them as `--arc-in` and `--arc-out`.
+- **Who is shown.** In this order: what the page asks for (`ask`), the pointer, a kept selection (`keep`), the tour. While anything but the tour is shown, the planet does not turn by itself.
+- **Label.** `spot()` measures the real label and tries places around the city until one is free. `TEXT` lists what it must not cover. If nothing is free, there is no label. On phones it stays away while the project text fills the screen.
+- The label can be reached with the mouse although other cities lie on the way: `heading()` ignores them while the pointer gets closer to the label.
 
 ## When things are slow, or missing
 

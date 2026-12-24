@@ -2,7 +2,7 @@ PORT ?= 8000
 VENV ?= .venv
 PYTHON := $(VENV)/bin/python
 
-.PHONY: help run test check browser setup shots repos
+.PHONY: help run test check browser setup shots repos cities
 
 help:
 	@echo "make run      serve the site on http://127.0.0.1:$(PORT) (PORT=8001 for another port)"
@@ -10,6 +10,7 @@ help:
 	@echo "make check    fast checks without a browser"
 	@echo "make browser  the browser test (SOFTWARE=1 to do without the GPU)"
 	@echo "make shots    take the pictures for README.md and link previews again"
+	@echo "make cities   apply content/cities.json to the last fetched list, without network"
 	@echo "make repos    fetch the list of repositories from GitHub again (needs gh and jq)"
 
 run:
@@ -38,3 +39,6 @@ shots: setup
 
 repos:
 	tools/update-repos.sh
+
+cities:
+	tools/update-repos.sh --offline

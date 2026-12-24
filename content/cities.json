@@ -1,0 +1,37 @@
+{
+  "owner": "bborbe",
+  "url": "https://github.com/bborbe/{name}",
+
+  "first": "agent",
+  "tour": ["vault-cli", "dark-factory", "claude-supervisor", "attention-controller", "errors", "kafka", "cqrs", "http"],
+
+  "groups": [
+    {"id": "agents", "title": "AI agents", "prefixes": ["agent", "a2a-", "claude-"],
+      "names": ["ai-assistant", "attention-controller", "coding", "dark-factory", "defect-diagnoser-agent", "distill", "huddle", "openclaw-docker", "recurring-task-creator", "security-review-agent", "semantic-search", "task-watcher", "tts"]},
+    {"id": "notes", "title": "Notes and vaults", "prefixes": ["vault-", "obsidian-"]},
+    {"id": "git", "title": "Git and GitHub", "prefixes": ["git-", "github-"], "names": ["go-version-watcher", "maintainer", "pr-viewer", "updater"]},
+    {"id": "kafka", "title": "Kafka", "prefixes": ["kafka"], "names": ["cqrs", "eventbus", "mqtt-kafka-connector", "strimzi"]},
+    {"id": "kubernetes", "title": "Kubernetes", "prefixes": ["k8s", "kubernetes-"], "names": ["helm", "hostpath-provisioner"]},
+    {"id": "libraries", "title": "Go libraries",
+      "names": ["argument", "assert", "badgerkv", "boltkv", "collection", "cron", "crypto", "errors", "flagenv", "http", "http-old", "io", "kv", "lock", "log", "math", "memorykv", "metrics", "notification", "parse", "run", "sentry", "server", "service", "stringutil", "time", "validation", "version"]},
+    {"id": "alerts", "title": "Alerts and monitoring", "prefixes": ["alert", "notification-", "sentry-"], "names": ["disk-status", "jmx-memory", "monitoring"]},
+    {"id": "games", "title": "Browser games", "names": ["breakout", "driftline", "echo-sky-run", "games", "minesweeper", "pacman", "snake", "space-invaders", "sudoku", "tetrics"]},
+    {"id": "samples", "title": "Samples and skeletons", "prefixes": ["sample_", "test-refactoring-"], "names": ["go-skeleton", "hello-world", "node-skeleton", "python-skeleton", "rust-skeleton", "vuln-scoped-seed-plain"]}
+  ],
+  "rest": "Servers and tools",
+
+  "leaveOut": ["bborbe"],
+
+  "cities": {
+    "breakout": {"url": "https://bborbe.github.io/breakout/", "label": "Breakout", "note": "Browser game"},
+    "driftline": {"url": "https://bborbe.github.io/driftline/", "label": "Driftline", "note": "Browser game"},
+    "echo-sky-run": {"url": "https://bborbe.github.io/echo-sky-run/", "label": "Echo Sky Run", "note": "Browser game"},
+    "games": {"url": "https://bborbe.github.io/games/", "label": "Games", "note": "All browser games"},
+    "minesweeper": {"url": "https://bborbe.github.io/minesweeper/", "label": "Minesweeper", "note": "Browser game"},
+    "pacman": {"url": "https://bborbe.github.io/pacman/", "label": "Pac-Man", "note": "Browser game"},
+    "snake": {"url": "https://bborbe.github.io/snake/", "label": "Snake", "note": "Browser game"},
+    "space-invaders": {"url": "https://bborbe.github.io/space-invaders/", "label": "Space Invaders", "note": "Browser game"},
+    "sudoku": {"url": "https://bborbe.github.io/sudoku/", "label": "Sudoku", "note": "Browser game"},
+    "tetrics": {"url": "https://bborbe.github.io/tetrics/", "label": "Tetris", "note": "Browser game"}
+  }
+}

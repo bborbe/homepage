@@ -19,7 +19,7 @@ STYLES = sorted(SITE.glob("**/*.css"))
 SCRIPTS = sorted(SITE.glob("**/*.js"))
 
 # where the list of places is, and at which position of an entry its connections are
-PLACES = "repos.js", "window.REPOS", 2
+PLACES = "cities.js", "window.CITIES.places", 3
 
 # <link> relations that only say something about the page; every other one makes the browser connect
 QUIET_LINKS = {"canonical", "alternate", "author", "license", "me"}
@@ -170,7 +170,7 @@ def check_places():
             yield f"site/{file}: {place[0]} has a wrong connection in {links}"
 
 
-def pending_renderer_knows_no_content():  # rename to check_... when content/cities.json is here
+def check_renderer_knows_no_content():
     # links and texts belong to index.html, repositories to content/cities.json
     for file in ("planet.js", "worlds.js", "moon.js", "arcs.js"):
         if not (SITE / file).exists():

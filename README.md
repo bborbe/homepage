@@ -10,6 +10,7 @@ A planet you can turn, drawn by the browser from a single number. The cities on 
 
 - **A planet** with mountains, oceans, clouds, city lights and a sunrise. There are no textures or 3D models in this repository, everything is computed when the page opens.
 - **Cities.** Every named city is one of my public repositories. Drag to turn the planet, click a city to open its repository.
+- **Arcs of light** show which repositories use each other. They come from the `go.mod` files, none is invented.
 - **Ten kinds of world**, from ice to lava to a gas giant with rings. "New planet" picks another one. `?seed=4711` always shows the same planet, `?type=lava` a certain kind.
 - **A moon** with the Impressum (the legal notice German sites need) on it. The link in the footer flies there.
 
@@ -19,15 +20,16 @@ Without WebGL or JavaScript it is a normal page with the same texts and links.
 
 Plain HTML, CSS and JavaScript with WebGL2. No framework, no build step, no runtime dependencies, no requests to other hosts. The files in `site/` are what the browser gets, so "view source" shows the real thing.
 
-Where to change things:
+**Content and rendering are separate.** That is the main idea of the structure:
 
 | To change | Edit |
 |---|---|
 | Links and texts | `site/index.html` |
-| Which repositories are shown | nothing by hand: `make repos` fetches them |
+| First city, groups, repositories to leave out | `content/cities.json`, then `make cities` |
+| New repositories and connections | nothing by hand: `make repos` fetches them |
 | How the planet looks | `site/worlds.js` for colours and settings, `site/planet.js` for the renderer |
 
-Next step: `planet.js` still knows that a city is a repository. That knowledge is moving out, so the renderer only draws a list of places.
+The planet only draws a list of places and the links between them. It does not know what GitHub is, and a test keeps it that way.
 
 [docs/architecture.md](docs/architecture.md) explains how a number becomes a planet: noise, cubemaps, the atmosphere, and what happens on slow machines.
 
@@ -59,7 +61,10 @@ The test uses the GPU if there is one. In GitHub Actions there is none, so the C
 | `site/planet.js` | World generation, renderer, input |
 | `site/worlds.js` | The ten kinds of world, as data |
 | `site/moon.js` | The moon, the flight, the address of the Impressum |
-| `site/repos.js` | Generated: the repositories and how they depend on each other |
+| `site/arcs.js` | The arcs of light between cities, the tour and the label |
+| `site/page.js` | Connects the page with the planet: wording, addresses, project lists |
+| `site/cities.js` | Generated: the places the planet shows and their links |
+| `content/` | What goes into `site/cities.js`, not served |
 | `tools/` | Local server, tests, screenshots, update of the repository list |
 | `docs/` | [How it works](docs/architecture.md), [definition of done](docs/dod.md) |
 

@@ -3,6 +3,13 @@
 // 1. bake: height, normals, streets and clouds go into cubemaps once, one face per frame
 // 2. draw: sky, planet mesh, towers, roads, cloud shells, then ray-marched atmosphere
 // 3. post: bloom and tone mapping
+//
+// What the cities stand for is data from cities.js: places with a name, a group and links between them.
+// arcs.js draws those links and handles selection. The page talks to the planet only like this:
+//   PLANET.ask(name, how)   show a place for as long as somebody points at it elsewhere, ask(null) ends it
+//   PLANET.keep(name, how)  select a place until something else is selected; how: 'always' or 'hidden', see aim() in arcs.js
+//   PLANET.seed             number of the planet in view
+//   document events         planet:show {name, by}, planet:keep {name}, planet:visit {name, event}
 (() => {
 'use strict';
 const root = document.documentElement, canvas = document.getElementById('planet');
@@ -13,9 +20,12 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const small = Math.min(innerWidth, innerHeight) < 600;
 const FACE = small ? 768 : 1536, GRID = small ? 80 : 160, SEA = .5, RELIEF = .045;
 const query = new URLSearchParams(location.search);
-let seed = (parseInt(query.get('seed'), 10) || 1862) >>> 0;
+let seed = /^\d{1,9}$/.test(query.get('seed')) && +query.get('seed') || 1862; // anything else in the address is ignored
 const WORLDS = window.WORLDS; // worlds.js: palettes and settings per kind of world
 let world = WORLDS.find(w => w.id === query.get('type')) || WORLDS.of(seed);
+const DATA = window.CITIES || {}, places = (DATA.places || []).map(([name, note, group]) => ({name, group, links: [], linkedBy: []}));
+(DATA.places || []).forEach((row, i) => { for (const k of row[3] || []) if (places[k] && k !== i) { places[i].links.push(places[k]); places[k].linkedBy.push(places[i]); } });
+const called = name => places.find(p => p.name === name), first = called(DATA.first) || [...places].sort((a, b) => b.linkedBy.length - a.linkedBy.length)[0], tour = (DATA.tour || []).map(called).filter(Boolean);
 
 /* ---------- shaders ---------- */
 const HEAD = `#version 300 es
@@ -417,33 +427,34 @@ function heightAt([x, y, z]) {
   const px = clamp(floor((u/m*.5+.5)*HN), 0, HN-1), py = clamp(floor((v/m*.5+.5)*HN), 0, HN-1);
   return heights[f][(py*HN + px)*4 + 3] / 255 - SEA;
 }
-function family(name) {
-  const f = /^(kafka|k8s|vault|github|git|agent|a2a|claude|task)/.exec(name)?.[0];
-  if (/^(a2a|claude|task)/.test(name) || name === 'dark-factory' || name === 'attention-controller') return 'agent';
-  if (/^(games|driftline|echo-sky-run|snake|pacman|tetrics|breakout|space-invaders|minesweeper|sudoku)$/.test(name)) return 'games';
-  return f || '';
-}
+// who gets a site first, and so stands closer to the middle: the first place, everything linked with it, the tour, then the most used
+const order = (() => {
+  const rank = p => p === first ? 3 : p.links.includes(first) || first.links.includes(p) ? 2 : tour.includes(p) ? 1 : 0;
+  return [...places].sort((a, b) => rank(b) - rank(a) || b.linkedBy.length - a.linkedBy.length);
+})();
+const busiest = Math.log(1 + Math.max(1, ...places.map(p => p.linkedBy.length)));
 function populate() {
-  const rnd = random(seed), repos = window.REPOS || [], anchors = {}; cities = [];
+  const rnd = random(seed), anchors = new Map(); cities = [];
   const ball = () => { const z = rnd()*2 - 1, a = rnd()*2*PI, r = sqrt(1 - z*z); return [r*cos(a), z*.86, r*sin(a)]; };
   const near = (c, r) => { const b = ball(); return [c[0]+b[0]*r, c[1]+b[1]*r, c[2]+b[2]*r]; };
   const ground = d => { const h = heightAt(d); return world.floats || h > world.land[0] && h < world.land[1]; };
   const eye = world.eye ? spots : null; // nobody builds in the great storm
-  const free = (d, gap) => { return ground(d) && !(eye && dot(d, eye) > cos(eye[3]*1.25)) && cities.every(c => dot(c.d, d) < cos(gap)); };
-  const place = (from, gap) => { for (let i = 0; i < 260; i++) { const d = norm(from(i)); if (free(d, gap * (i > 180 ? .6 : 1))) return d; } return null; };
+  const free = (d, gap) => { if (!ground(d) || eye && dot(d, eye) > cos(eye[3]*1.25)) return false; const k = cos(gap); return cities.every(c => dot(c.d, d) < k); };
+  const place = (from, gap, tries = 260) => { for (let i = 0; i < tries; i++) { const d = norm(from(i)); if (free(d, gap * (i > tries*.7 ? .6 : 1))) return d; } return null; };
   // named cities share one part of the world, sized to their number
   let home0 = [0, 0, 1], most = -1;
   for (let i = 0; i < 60; i++) { const c = ball(); let n = 0; for (let k = 0; k < 40; k++) if (ground(norm(near(c, .6)))) n++; if (n > most) { most = n; home0 = c; } }
-  if (world.floats) home0 = back(M, GOAL);
-  const reach = sqrt(repos.length / 44) * .62;
-  for (const [name, lang] of repos) {
-    const f = family(name), home = anchors[f];
-    const d = f && home ? place(i => near(home, .16 + i*.0025), .07) : place(i => near(home0, reach + i*.003), .09);
-    if (!d) continue;
-    if (f && !home) anchors[f] = d;
-    cities.push({d, name, lang, w: .72 + rnd()*.5});
-  }
-  const towns = world.floats ? repos.length + 150 : max(460, repos.length + 220);
+  if (world.floats) home0 = back(M, front);
+  const reach = min(1.5, sqrt(places.length / 44) * .52), tight = min(1, sqrt(228 / max(places.length, 1))); // many places stand closer
+  order.forEach((p, i) => {
+    p.size = Math.log(1 + p.linkedBy.length) / busiest; // 0 to 1: the most used place is a metropolis
+    const gap = (.075 + .035*p.size) * tight, home = anchors.get(p.group), r = reach * sqrt(i / places.length);
+    p.d = i === 0 ? place(k => near(home0, .02 + k*.0008), gap, 1500) : (home ? place(k => near(home, .16 + k*.0025), gap) : null) || place(k => near(home0, r + k*.004), gap) || place(ball, gap*.6, 2000);
+    if (!p.d) return; // no room left: the page still has its link
+    if (p.group && !home) anchors.set(p.group, p.d);
+    cities.push(Object.assign(p, {w: .56 + p.size*.62 + rnd()*.12}));
+  });
+  const towns = world.floats ? cities.length + 150 : max(460, cities.length + 220);
   for (let i = cities.length; i < towns; i++) {
     const near1 = cities.length && rnd() < .5 ? cities[floor(rnd()*cities.length)].d : null;
     const d = place(near1 ? () => near(near1, .3) : ball, .04); if (d) cities.push({d, w: rnd() < .22 ? .55 + rnd()*.4 : .2 + rnd()*.28});
@@ -462,14 +473,14 @@ function populate() {
   // towers
   const tw = [];
   for (const c of cities) {
-    const big = c.w > .5, n = big ? 20 + floor(c.w*rnd()*34) : 3 + floor(rnd()*6), spread = (big ? .034 : .013) * (world.floats ? .62 : 1);
+    const big = c.w > .5, size = c.size ?? .2, n = big ? 12 + floor(rnd()*14 + size*size*74) : 3 + floor(rnd()*6), spread = (big ? .027 + .025*size : .013) * (world.floats ? .62 : 1);
     c.top = world.u.uLift;
     if (world.floats) for (let i = 0, k = big ? 6 : 4; i < k; i++) { const z = big ? .038 + c.w*.026 : .02; tw.push(...c.d, .5, z, z*Math.tan(PI/2/k), -.0035, i*PI/k + c.w*9); }
     for (let i = 0; i < n; i++) {
       const g = sqrt(-2*Math.log(1 - rnd()*.95)) * spread * .55, a = rnd()*2*PI;
       const e = norm([c.d[2], .001, -c.d[0]]), k = [c.d[1]*e[2]-c.d[2]*e[1], c.d[2]*e[0]-c.d[0]*e[2], c.d[0]*e[1]-c.d[1]*e[0]];
       const d = norm([0,1,2].map(j => c.d[j] + (e[j]*cos(a) + k[j]*sin(a))*g)); if (!world.floats && heightAt(d) < .002) continue;
-      const tall = Math.exp(-((g/spread)**2)*2.2), h = big ? .006 + .05*tall*(.2 + rnd()**1.7) : .003 + rnd()*.008;
+      const tall = Math.exp(-((g/spread)**2)*2.2), h = big ? .006 + (.034 + .034*size)*tall*(.2 + rnd()**1.7) : .003 + rnd()*.008;
       const w = .0024 + rnd()*.0026 + h*.045, q = .7 + rnd()*.5, r = rnd()*.4 + c.w*9, id = rnd();
       if (h > .024) { tw.push(...d, id, w, w*q, h*.62, r, ...d, id, w*.72, w*q*.72, h*.86, r, ...d, id, w*.42, w*q*.42, h, r, ...d, .5, w*.06, w*.06, h*1.16, r); }
       else tw.push(...d, id, w, w*q, h, r);
@@ -478,14 +489,16 @@ function populate() {
   }
   const tb = buffer(new Float32Array(tw)), vao = gl.createVertexArray(); gl.bindVertexArray(vao);
   attrib(box, 0, 3, 6, 0); attrib(box, 1, 3, 6, 3); attrib(tb, 2, 4, 8, 0, 1); attrib(tb, 3, 4, 8, 4, 1); towers = {vao, n: tw.length / 8};
-  // roads: every city to its nearest neighbours, over land
+  // roads: every city to its nearest neighbours, over land. A road is left out when a third city lies between the two,
+  // which leaves no triangles: a calm web instead of a net
   const rd = [], seen = new Set();
   cities.forEach((c, i) => {
-    cities.map((o, j) => [dot(c.d, o.d), j]).filter(([, j]) => j !== i).sort((a, b) => b[0] - a[0]).slice(0, c.w > .5 ? 5 : 3).forEach(([k, j]) => {
-      const id = min(i, j) + '-' + max(i, j); if (seen.has(id) || k < cos(.42)) return; seen.add(id);
+    cities.map((o, j) => [dot(c.d, o.d), j]).filter(([, j]) => j !== i).sort((a, b) => b[0] - a[0]).slice(0, 3).forEach(([k, j]) => {
+      const id = min(i, j) + '-' + max(i, j); if (seen.has(id) || k < cos(.3)) return; seen.add(id);
+      if (cities.some(t => t !== c && t !== cities[j] && dot(t.d, c.d) > k && dot(t.d, cities[j].d) > k)) return;
       const o = cities[j]; let wet = 0;
       for (let s = 1; s < 10; s++) if (!world.floats && heightAt(norm([0,1,2].map(a => mix(c.d[a], o.d[a], s/10)))) < 0) wet++;
-      if (wet < 3) rd.push(...c.d, rnd(), ...o.d, (rnd() - .5) * Math.acos(min(k, 1)) * 2);
+      if (wet < 3) rd.push(...c.d, rnd(), ...o.d, (rnd() - .5) * Math.acos(min(k, 1)) * 1.2);
     });
   });
   const rb = buffer(new Float32Array(rd)), rv = gl.createVertexArray(); gl.bindVertexArray(rv);
@@ -494,28 +507,37 @@ function populate() {
 }
 const AXIS = norm([.86, .5, 0]), GOAL = norm([.12, .36, .92]);
 function start(s, w) {
-  seed = s; world = w || WORLDS.of(s); outfit(); dress(); ready = false; baking = 0; fade = 0; hot = pinned = null; tag.hidden = true;
+  seed = s; world = w || WORLDS.of(s); outfit(); dress(); ready = false; baking = 0; fade = 0; resize(); compose();
   const r = random(s ^ 0x5bd1e995); for (let i = 0; i < 3; i++) seedVec[i] = r()*180 + 20;
   if (world.floats) { M = world.pole ? mul3(turnTo([0, 1, 0], world.pole), rot([0, 1, 0], r()*6)) : mul3(rot([0, 1, 0], r()*6), rot([1, 0, 0], r()*6)); settle(); }
   const a = cubemap(HN, false), b = cubemap(HN, false); heights = [];
   for (let f = 0; f < 6; f++) { bakeFace(a, b, f, HN); const px = new Uint8Array(HN*HN*4); gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.readPixels(0, 0, HN, HN, gl.RGBA, gl.UNSIGNED_BYTE, px); heights.push(px); }
   gl.deleteTexture(a); gl.deleteTexture(b);
   populate();
-  // open on the part of the world that holds the named cities
-  const named = cities.filter(c => c.name), pool = named.length ? named : cities;
-  // the middle of all cities can be a bare mountain range, so aim at the one with the most neighbours
-  const crowd = c => pool.reduce((n, o) => n + (dot(c.d, o.d) > cos(.3)), 0);
-  const mid = pool.length ? pool.reduce((a, c) => { const n = crowd(c); return n > a[0] ? [n, c.d] : a; }, [0, pool[0].d])[1] : [0, 0, 1];
-  const goal = GOAL, turnBy = norm([mid[1]*goal[2]-mid[2]*goal[1], mid[2]*goal[0]-mid[0]*goal[2], mid[0]*goal[1]-mid[1]*goal[0]]), base = rot(turnBy, Math.acos(clamp(dot(mid, goal), -1, 1)));
-  let best = world.floats ? 1e9 : -1;
-  for (let i = 0; i < 36; i++) {
-    const m = mul3(rot(goal, i/36*2*PI), base); let v = 0;
-    for (const c of cities) { const p = app(m, c.d); if (p[2] > .75 && p[1] > 0 && Math.abs(p[0]) < .5) v += (c.name ? 4 : 1) * (p[0] > 0 ? 1.5 : 1); }
-    if (v > best) { best = v; M = m; }
-  }
+  if (!world.floats) M = opening();
   if (!world.floats) settle();
+  plan();
   if (!texA) { texA = cubemap(FACE, true); texB = cubemap(FACE, true); }
-  wake();
+  arcs?.reset(); wake();
+}
+let front = GOAL, horizon = .2; // where the first place faces in the opening view, and how high the edge of the planet is
+function compose() { stage.front = arcs?.front() || [.6, .69, .2]; horizon = stage.front[2]; camera(true); front = into(...stage.front); }
+// Turn the planet so that its first place stands at `front`, and pick the turn around it with the best skyline in the open
+// part of the view, more of it on the horizon, linked places in sight, and some water.
+function opening() {
+  const goal = first?.d || cities[0]?.d || [0, 0, 1], wide = W > H, ez = cam.eye[2], base = turnTo(goal, front); let best = -1, found = base;
+  const looks = []; for (let y = 0; y < 5; y++) for (let x = 0; x < 6; x++) looks.push(into(wide ? .38 + x*.1 : .1 + x*.16, wide ? .5 + y*.1 : .46 + y*.05));
+  for (let i = 0; i < 72; i++) {
+    const m = mul3(rot(front, i/72*2*PI), base); let v = 0, wet = 0;
+    for (const c of cities) {
+      const p = app(m, c.d); if (p[2]*ez < 1) continue; const [x, y] = screen(p, 1.01); if (x < 0 || x > 1 || y > 1) continue;
+      const weight = c.name ? .4 + 1.6*c.size + (first && c.links.includes(first) ? .5 : 0) : .15, hidden = wide ? x < .37 && y > .64 || x > .7 && y > .78 : y > .64;
+      v += weight * (hidden ? .1 : p[2]*ez < 1.12 ? 1.5 : 1);
+    }
+    for (const l of looks) if (heightAt(back(m, l)) < 0) wet++;
+    v *= 1 - .6*Math.abs(wet/looks.length - .3); if (v > best) { best = v; found = m; }
+  }
+  return found;
 }
 
 /* ---------- what makes a world more than its ground ---------- */
@@ -563,7 +585,13 @@ function dress() {
   gl.bindVertexArray(null);
 }
 function swing() { // scrolling away also orbits the planet, so rings are seen from a better side
-  if (world.tilt && cam.s !== swung) { M = mul3(turnTo(world.pole, world.tilt, cam.s - swung), M); swung = cam.s; }
+  if (world.tilt && cam.s !== swung) { M = mul3(turnTo(world.pole, world.tilt, cam.s - swung), mul3(rot(app(M, pole), ahead*(cam.s - swung)), M)); swung = cam.s; }
+}
+let ahead = 0; // how far to turn around the pole meanwhile, so that the first place is in sight at the end too
+function plan() {
+  if (!world.tilt || !first?.d) return ahead = 0;
+  const n = norm(world.tilt), flat = v => v.map((x, i) => x - n[i]*dot(v, n)), a = flat(app(mul3(turnTo(world.pole, n), M), first.d)), b = flat([0, 0, 1]);
+  ahead = Math.atan2(dot(cross(a, b), n), dot(a, b));
 }
 function garnish() { // rings, rocks and a small moon, drawn over the air; depth keeps them behind the planet where they belong
   const {ring, rocks: belt, moon} = world; if (!ring && !belt && !moon) return;
@@ -611,10 +639,10 @@ function resize() {
 
 /* ---------- camera ---------- */
 let time = 0, scroll = 0, look = [0, 0], aim = [0, 0], cam;
-function camera() {
-  const asp = W / H, tall = clamp((1.15 - asp) / .6, 0, 1), s = travel?.zoom(ease(clamp(scroll, 0, 1))) ?? ease(clamp(scroll, 0, 1));
+function camera(start) { // start: as if at the top of the page, whatever the visitor does
+  const asp = W / H, tall = clamp((1.15 - asp) / .6, 0, 1), s = start ? 0 : travel?.zoom(ease(clamp(scroll, 0, 1))) ?? ease(clamp(scroll, 0, 1));
   const d = mix(mix(1.36, 1.46, tall), mix(3.5, 5.2, tall), s), T = Math.tan(mix(.40, .46, tall));
-  const limb = Math.asin(1 / d), up = mix(mix(.2, .16, tall), 0, s);
+  const limb = Math.asin(1 / d), up = mix(horizon, 0, s);
   const pitch = mix(limb - Math.atan(up * T), 0, s) + look[1]*.02*(1 - s), yaw = look[0]*.035*(1 - s);
   const eye = [0, 0, d], sx = mix(0, mix(.42, .1, tall), s), sy = mix(0, mix(0, .1, tall), s);
   const F0 = [0, sin(pitch), -cos(pitch)], R0 = [1, 0, 0];
@@ -625,13 +653,13 @@ function camera() {
   // sunrise on the limb first, then the sun swings round to light the whole globe
   const az = mix(.46, .2, tall), el = limb + .012, s0 = [sin(el)*sin(az), sin(el)*cos(az), -cos(el)], k = s * 1.95, axis = norm([s0[1]*.75, -s0[0]*.35 + .82, 0.12]);
   cam = {eye, R, U, F, VP, lens: [T*asp, T, sx, sy], sun: norm(app(rot(axis, k), s0)), s};
-  travel?.camera(cam, asp, tall);
+  if (!start) travel?.camera(cam, asp, tall);
 }
 function setCam(u) {
   gl.uniform3fv(u.uEye, cam.eye); gl.uniform3fv(u.uSun, cam.sun); if (u.uM) gl.uniformMatrix3fv(u.uM, false, M); if (u.uVP) gl.uniformMatrix4fv(u.uVP, false, cam.VP);
   if (u.uR) { gl.uniform3fv(u.uR, cam.R); gl.uniform3fv(u.uU, cam.U); gl.uniform3fv(u.uF, cam.F); gl.uniform4fv(u.uLens, cam.lens); }
 }
-const use = q => { gl.useProgram(q.p); if (q.u.uEye || q.u.uR) setCam(q.u); paint(q.u); return q.u; };
+const use = q => { gl.useProgram(q.p); if (q.u.uEye || q.u.uR || q.u.uVP) setCam(q.u); paint(q.u); return q.u; };
 
 function draw() {
   resize(); camera(); swing();
@@ -653,6 +681,7 @@ function draw() {
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
   u = use(P.tower); cubes(u); gl.uniform1f(u.uOver, 1); gl.bindVertexArray(towers.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 30, towers.n);
   garnish();
+  arcs?.draw(time);
   travel?.draw(cam, time);
   gl.bindVertexArray(empty); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER, ms.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, scene.f); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
@@ -665,29 +694,39 @@ function draw() {
   u = use(P.post); unit(0, gl.TEXTURE_2D, scene.t, u.t); unit(1, gl.TEXTURE_2D, bloom[0].t, u.b); gl.uniform1f(u.uFade, fade); gl.uniform1f(u.uExp, mix(1.1, .62, cam.s)); gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 
-/* ---------- city labels ---------- */
-const tag = document.getElementById('city'), tagName = tag.querySelector('b'), tagLang = tag.querySelector('span');
-let hot = null, pointer = null, pinned = null, dragged = false;
-function project(c) {
-  const p = app(M, c.d), r = 1.006 + c.top, q = [p[0]*r, p[1]*r, p[2]*r], V = cam.VP, w = V[3]*q[0]+V[7]*q[1]+V[11]*q[2]+V[15];
-  if (p[2] * cam.eye[2] < 1.03) return null; // beyond the horizon
-  return [((V[0]*q[0]+V[4]*q[1]+V[8]*q[2]+V[12])/w*.5+.5)*canvas.clientWidth, (.5-(V[1]*q[0]+V[5]*q[1]+V[9]*q[2]+V[13])/w*.5)*canvas.clientHeight];
+/* ---------- places on the screen ---------- */
+let pointer = null, dragged = false;
+function screen(p, r) { // a direction seen from the camera, r from the centre, as a share of the view
+  const q = [p[0]*r, p[1]*r, p[2]*r], V = cam.VP, w = V[3]*q[0]+V[7]*q[1]+V[11]*q[2]+V[15];
+  return [(V[0]*q[0]+V[4]*q[1]+V[8]*q[2]+V[12])/w*.5+.5, .5-(V[1]*q[0]+V[5]*q[1]+V[9]*q[2]+V[13])/w*.5];
 }
-function label() {
-  const w = canvas.clientWidth, h = canvas.clientHeight, wide = w > 760; let best = null, score = 1e9; hot = null;
-  if (travel?.away) { tag.hidden = true; canvas.style.cursor = ''; return; }
-  const named = cities.filter(c => c.name);
-  if (pointer && !dragged) for (const c of named) { const p = project(c); if (!p) continue; const d = Math.hypot(p[0]-pointer[0], p[1]+10-pointer[1]); if (d < 46 && d < score) { score = d; best = c; hot = c; } }
-  if (!best && cam.s < .06) { // otherwise keep one city in the open part of the view labelled
-    const open = p => p && p[0] > w*(wide ? .5 : .12) && p[0] < w*(wide ? .84 : .6) && p[1] > h*(wide ? .48 : .43) && p[1] < h*(wide ? .74 : .53);
-    if (!pinned || !open(project(pinned))) { pinned = null; for (const c of named) { const p = project(c); if (!open(p)) continue; const d = Math.hypot(p[0]-w*(wide ? .68 : .4), p[1]-h*(wide ? .6 : .48)); if (d < score) { score = d; pinned = c; } } }
-    best = pinned;
+function into(x, y) { // the other way round: which direction is seen at this point, or the one closest to it
+  const [tx, ty, sx, sy] = cam.lens, a = (x*2 - 1 - sx)*tx, b = (1 - y*2 - sy)*ty, v = norm([0,1,2].map(i => cam.F[i] + cam.R[i]*a + cam.U[i]*b));
+  const k = dot(cam.eye, v), D = k*k - dot(cam.eye, cam.eye) + 1, t = -k - sqrt(max(D, 0)); return norm(cam.eye.map((e, i) => e + v[i]*t));
+}
+function project(c, foot) {
+  const p = app(M, c.d);
+  if (p[2] * cam.eye[2] < 1.03) return null; // beyond the horizon
+  const [x, y] = screen(p, foot ? 1.004 + world.u.uLift : 1.006 + c.top); return [x*canvas.clientWidth, y*canvas.clientHeight];
+}
+function at(x, y, only) { // the place under a point: its whole skyline counts, not only the ground
+  if (!cam || travel?.away) return null;
+  let best = null, score = only ? 26 : mix(42, 22, cam.s);
+  for (const c of only ? [only] : places) {
+    const a = c.d && project(c, true); if (!a) continue; const b = project(c), l = [b[0]-a[0], b[1]-a[1]], t = clamp(((x-a[0])*l[0] + (y-a[1])*l[1]) / (l[0]*l[0] + l[1]*l[1] || 1), 0, 1);
+    const d = Math.hypot(a[0] + l[0]*t - x, a[1] + l[1]*t - y); if (d < score) { score = d; best = c; }
   }
-  canvas.style.cursor = hot ? 'pointer' : 'grab';
-  if (!best) { tag.hidden = true; return; }
-  const p = project(best); tag.hidden = false;
-  if (tag.dataset.name !== best.name) { tag.dataset.name = tagName.textContent = best.name; tagLang.textContent = best.lang; tag.href = 'https://github.com/bborbe/' + encodeURIComponent(best.name); }
-  tag.style.transform = `translate(${p[0].toFixed(1)}px,${p[1].toFixed(1)}px)`;
+  return best;
+}
+const facing = c => dot(app(M, c.d), norm(cam.eye)); // 1 straight below the visitor, less than 0 on the far side
+function face(c, k) { // turn a share k of the way until the place faces the visitor, returns the angle that is left
+  const goal = norm([0,1,2].map(i => mix(front[i], [0, .06, 1][i], cam.s))); let m = mul3(turnTo(app(M, c.d), goal), M);
+  if (pole) { // then turn around the place until rings and bands lie as they were designed
+    const flat = v => norm(v.map((x, i) => x - goal[i]*dot(v, goal))), a = flat(app(m, pole)), b = flat([0,1,2].map(i => mix(world.pole[i], (world.tilt || world.pole)[i], cam.s)));
+    m = mul3(rot(goal, Math.atan2(dot(cross(a, b), goal), dot(a, b))), m);
+  }
+  const r = mul3(m, [0,3,6,1,4,7,2,5,8].map(i => M[i])), angle = Math.acos(clamp((r[0] + r[4] + r[8] - 1)/2, -1, 1));
+  M = mul3(rot(norm([r[5]-r[7], r[6]-r[2], r[1]-r[3]]), angle*k), M); return angle*(1 - k);
 }
 
 /* ---------- loop ---------- */
@@ -701,15 +740,15 @@ function tick(now) {
     raf = requestAnimationFrame(tick); return;
   }
   fade = min(1, fade + dt*.9);
-  if (running) { time += dt; if (!drag) M = pole ? mul3(M, rot(pole, dt*.011)) : mul3(rot(AXIS, dt*.011), M); }
+  if (running) { time += dt; if (!drag && !arcs?.held) M = pole ? mul3(M, rot(pole, dt*.011)) : mul3(rot(AXIS, dt*.011), M); }
   if (!drag && (Math.abs(spin[0]) + Math.abs(spin[1]) > 1e-5)) { turn(spin[0], spin[1]); spin = [spin[0]*.94, spin[1]*.94]; }
   look = [mix(look[0], aim[0], .05), mix(look[1], aim[1], .05)];
-  const flying = travel?.tick(now);
-  draw(); label(); root.classList.add('live');
+  const flying = travel?.tick(now), busy = arcs?.step(dt);
+  draw(); if (travel?.away) arcs?.hide(); else arcs?.place(); root.classList.add('live');
   if (running && real > 0 && slow.push(real) === 45) { // trade resolution for frame rate
     const ms = slow.sort((a, b) => a - b)[22]; slow = [];
     if (ms > 24 && scale > .45) scale *= .82; }
-  if (running || flying || fade < 1 || drag || Math.abs(spin[0]) + Math.abs(spin[1]) > 1e-5) raf = requestAnimationFrame(tick);
+  if (running || flying || busy || fade < 1 || drag || Math.abs(spin[0]) + Math.abs(spin[1]) > 1e-5) raf = requestAnimationFrame(tick);
 }
 const turn = (x, y) => { M = mul3(rot([0, 1, 0], x), mul3(rot([1, 0, 0], y), M)); };
 
@@ -717,21 +756,32 @@ const turn = (x, y) => { M = mul3(rot([0, 1, 0], x), mul3(rot([1, 0, 0], y), M))
 let drag = null;
 // the flight to the moon and the Impressum there, see moon.js; null leaves the plain link
 const travel = window.MOON?.({gl, canvas, calm, small, HEAD, NOISE, FACEDIR, FSQ, CAM, program, cubemap, unit, use, mesh, empty, wake});
-canvas.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY]; dragged = false; spin = [0, 0]; pointer = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); wake(); });
+// what the choice of a place needs to know, always as it is right now
+const stage = {first, tour, places, facing, face, front: [.6, .69, .2], get cam() { return cam; }, get world() { return world; }, get texA() { return texA; }, get running() { return running; }, get drag() { return drag; }, get pointer() { return drag ? null : pointer; }, get away() { return !!travel?.away; }};
+const arcs = window.ARCS?.({gl, canvas, calm, stage, HEAD, CAM, program, attrib, unit, use, project, at, wake});
+canvas.addEventListener('pointerdown', e => {
+  if (drag) { dragged = true; return; } // a second finger: whatever this becomes, it is no tap
+  if (e.button) return;
+  drag = [e.clientX, e.clientY, e.pointerId]; dragged = false; spin = [0, 0]; canvas.setPointerCapture(e.pointerId); wake();
+});
 canvas.addEventListener('pointermove', e => {
-  pointer = [e.clientX, e.clientY];
-  if (drag) { const k = mix(.0011, .0042, cam ? cam.s : 0), x = (e.clientX - drag[0])*k, y = (e.clientY - drag[1])*k; if (Math.abs(x) + Math.abs(y) > k*3) dragged = true; if (dragged) { turn(x, y); spin = [x, y]; drag = pointer; } }
+  if (drag && e.pointerId !== drag[2]) return;
+  pointer = e.pointerType === 'mouse' ? [e.clientX, e.clientY] : null; // a finger points at nothing until it taps
+  if (drag) { const k = mix(.0011, .0042, cam ? cam.s : 0), x = (e.clientX - drag[0])*k, y = (e.clientY - drag[1])*k; if (Math.abs(x) + Math.abs(y) > k*(pointer ? 3 : 9)) dragged = true; if (dragged) { turn(x, y); spin = [x, y]; drag = [e.clientX, e.clientY, e.pointerId]; } }
   wake();
 });
-const drop = e => { if (drag && !dragged && e.type === 'pointerup') { pointer = [e.clientX, e.clientY]; label(); if (hot) tag.click(); } // a quick tap ends before the next frame
-  drag = null; dragged = false; if (e.pointerType !== 'mouse') pointer = null; wake(); };
+const drop = e => { if (!drag || e.pointerId !== drag[2]) return;
+  const quick = !dragged && e.type === 'pointerup'; drag = null; dragged = false; if (e.type === 'pointercancel') spin = [0, 0];
+  if (quick && ready && !travel?.away) { camera(); swing(); // a quick tap ends before the next frame, so look at the planet as it is now
+    if (e.pointerType === 'mouse') arcs?.click(e.clientX, e.clientY, e); else arcs?.tap(e.clientX, e.clientY); }
+  wake(); };
 canvas.addEventListener('pointerup', drop); canvas.addEventListener('pointercancel', drop);
 canvas.addEventListener('pointerleave', () => { pointer = null; wake(); });
 addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !calm.matches) aim = [e.clientX/innerWidth*2 - 1, 1 - e.clientY/innerHeight*2]; }, {passive: true});
 const onScroll = () => { scroll = scrollY / (innerHeight * .95); wake(); };
-addEventListener('scroll', onScroll, {passive: true}); addEventListener('resize', () => { onScroll(); wake(); });
+addEventListener('scroll', onScroll, {passive: true}); addEventListener('resize', () => { onScroll(); if (cam) { resize(); compose(); } wake(); });
 document.addEventListener('visibilitychange', () => { slow = []; if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else wake(); });
-canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); cancelAnimationFrame(raf); raf = 1; tag.hidden = true; root.classList.remove('live'); });
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); cancelAnimationFrame(raf); raf = 1; arcs?.hide(); root.classList.remove('live'); });
 canvas.addEventListener('webglcontextrestored', () => location.reload());
 
 const pause = document.getElementById('pause'), other = document.getElementById('other');
@@ -744,9 +794,10 @@ const another = () => {
   let next = bag.pop(); if (next === world) next = bag.pop() || WORLDS[1];
   for (;;) { const s = 1 + floor(Math.random()*999998); if (WORLDS.of(s) === next) return s; }
 };
-other.addEventListener('click', () => { const s = another(); start(s); try { const u = new URL(location.href); u.searchParams.delete('type'); u.searchParams.set('seed', s); history.replaceState(null, '', u); } catch {} });
+other.addEventListener('click', () => { const s = another(); arcs?.keep(null); document.dispatchEvent(new CustomEvent('planet:keep', {detail: {name: null}})); start(s); try { const u = new URL(location.href); u.searchParams.delete('type'); u.searchParams.set('seed', s); history.replaceState(null, '', u); } catch {} });
 calm.addEventListener('change', () => { running = !calm.matches; showPause(); wake(); });
 document.getElementById('controls').hidden = false; showPause(); onScroll();
+window.PLANET = {ask: (name, how) => !!arcs?.ask(name, how), keep: (name, how) => !!arcs?.keep(name, how), get seed() { return seed; }, get missing() { return ready ? places.filter(p => !p.d).map(p => p.name) : null; }};
 // text paints first, the planet follows
 requestAnimationFrame(() => setTimeout(() => { start(seed, world); }, 30));
 })();

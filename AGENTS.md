@@ -11,26 +11,26 @@ Instructions for coding agents working on homepage, the source of <https://benja
 | `make check` | Checks without a browser, about a second (`tools/check.py`) |
 | `make browser` | Playwright test, under a minute on a GPU (`tools/browser_test.py`). `ONLY="phone flight"` runs some checks, `SOFTWARE=1` does without the GPU like CI and takes minutes |
 | `make shots` | Take `docs/screenshot.jpg` and `site/og.jpg` again. Run it when the look has changed, and commit both |
+| `make cities` | Apply `content/cities.json` to the last fetched list, without network |
 | `make repos` | Fetch the repositories from GitHub and rebuild the list of cities. Needs `gh` (logged in) and `jq` |
 | `.venv/bin/python tools/shot.py shots/x.jpg --type lava --size 390x844` | One picture of any state. `shots/` is ignored by git. All options: `--help` |
 
 ## Where things belong
 
-> **Not finished yet:** `content/cities.json`, `site/cities.js` and `site/page.js` are the target. Today the generated list is `site/repos.js`, and labels, groups and addresses are still in `planet.js`.
-
 | To change | Edit |
 |---|---|
 | Links, texts | `site/index.html` |
-| Which repositories, their groups and order | `content/cities.json`, then `make repos` |
+| First city, tour, groups, repositories to leave out | `content/cities.json`, then `make cities` (no network) |
 | Colours and settings of a kind of world | `site/worlds.js` |
 | Renderer, camera, input | `site/planet.js`, see the table in `docs/architecture.md` |
 | Moon, flight, routing of `/impressum` | `site/moon.js` |
-| Labels, where a city leads | `site/page.js` |
+| Wording of the label, where a city leads | `site/page.js` |
+| Connections, tour, place of the label | `site/arcs.js` |
 
 ## Rules
 
-- **Content and rendering stay separate.** `planet.js`, `worlds.js` and `moon.js` draw places and do not know what they stand for. `make check` fails if they mention GitHub or its account name.
-- **Never edit generated files:** `site/cities.js` and the marked project list in `site/index.html` come from `make repos`.
+- **Content and rendering stay separate.** `planet.js`, `arcs.js`, `worlds.js` and `moon.js` draw places and do not know what they stand for. `make check` fails if they mention GitHub or its account name.
+- **Never edit generated files:** `site/cities.js` and the marked project list in `site/index.html` come from `make repos` or `make cities`.
 - **Static.** No framework, no bundler, no build step. Playwright and axe-core are for the tests and never part of the page.
 - **Nothing from other hosts:** no CDN, web font, analytics or cookie.
 - **Nothing inline in the HTML:** no `<script>` with content, `<style>`, `style=""` or `onclick=""`. The Content-Security-Policy of the server blocks them, and so does `make run`. Styles set from JavaScript through `element.style` are fine.
