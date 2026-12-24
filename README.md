@@ -1,35 +1,76 @@
 # benjamin-borbe.de
 
-Static homepage: no build step, no dependencies, no third-party requests. Copy the folder to any web server.
+My homepage: <https://benjamin-borbe.de>
 
-- `index.html`: all text and links, readable without JavaScript or WebGL
-- `worlds.js`: the ten kinds of world, as data
-- `planet.js`: the procedural planet (plain WebGL2)
-- `repos.js`: the repositories shown as cities
-- `update-repos.sh`: rebuilds `repos.js` from GitHub, public repositories only, without archived ones, forks or the profile repo `bborbe` (needs `gh` and `jq`)
-- `tools/shot.py`: screenshot helper (needs Playwright, see below)
-- `fonts.css`: Archivo, embedded (SIL Open Font License)
+A planet you can turn, drawn by the browser from a single number. The cities on it are my GitHub repositories.
 
-Append `?seed=4711` for another planet, or `?type=lava` for a certain kind. The default seed is set near the top of `planet.js`.
+![The homepage: a planet at night with lit cities, a blue rim of atmosphere and the name Benjamin Borbe](docs/screenshot.jpg)
 
-## Screenshots
+## What you see
 
-Playwright is not installed globally. Install it in a venv:
+- **A planet** with mountains, oceans, clouds, city lights and a sunrise. There are no textures or 3D models in this repository, everything is computed when the page opens.
+- **Cities.** Every named city is one of my public repositories. Drag to turn the planet, click a city to open its repository.
+- **Ten kinds of world**, from ice to lava to a gas giant with rings. "New planet" picks another one. `?seed=4711` always shows the same planet, `?type=lava` a certain kind.
+- **A moon** with the Impressum (the legal notice German sites need) on it. The link in the footer flies there.
+
+Without WebGL or JavaScript it is a normal page with the same texts and links.
+
+## How it works
+
+Plain HTML, CSS and JavaScript with WebGL2. No framework, no build step, no runtime dependencies, no requests to other hosts. The files in `site/` are what the browser gets, so "view source" shows the real thing.
+
+**Content and rendering are separate.** That is the main idea of the structure:
+
+| To change | Edit |
+|---|---|
+| Links and texts | `site/index.html` |
+| Which repositories are shown, and their groups | `content/cities.json`, then `make repos` |
+| How the planet looks | `site/worlds.js` for colours and settings, `site/planet.js` for the renderer |
+
+The planet only draws a list of places. It does not know what GitHub is, and a test keeps it that way.
+
+[docs/architecture.md](docs/architecture.md) explains how a number becomes a planet: noise, cubemaps, the atmosphere, and what happens on slow machines.
+
+## Run it
 
 ```bash
-python3 -m venv /tmp/planet-tools/venv
-/tmp/planet-tools/venv/bin/pip install playwright
-/tmp/planet-tools/venv/bin/playwright install chromium
+make run     # http://127.0.0.1:8000
 ```
 
-Then take screenshots (the script serves this folder locally and maps `/impressum` to `impressum.html`):
+This needs only Python 3. The small server in `tools/serve.py` behaves like the real one: same security headers, `/impressum` without `.html`, and the 404 page.
+
+## Test it
 
 ```bash
-/tmp/planet-tools/venv/bin/python tools/shot.py hero.jpg
-/tmp/planet-tools/venv/bin/python tools/shot.py projects.jpg --scroll 1.05
-/tmp/planet-tools/venv/bin/python tools/shot.py phone.jpg --size 390x844
-/tmp/planet-tools/venv/bin/python tools/shot.py other.jpg --seed 4711
-/tmp/planet-tools/venv/bin/python tools/shot.py impressum.jpg --path /impressum
+make test
 ```
 
-Add `--software` on a machine without a GPU. By default it uses the new headless Chromium on the GPU (Metal) and reduced motion, so the picture is repeatable; `--motion` turns the animation on. It prints console and shader errors and the WebGL renderer.
+- `make check` takes about a second and needs Python and Node: JavaScript syntax, dead local links, nothing loaded from other hosts, nothing inline that the Content-Security-Policy would block, valid city data.
+- `make browser` opens the page in Chromium with Playwright, which it installs into `.venv` the first time. It draws all ten worlds, flies to the moon and back, and tries the page with reduced motion, without JavaScript, without WebGL and in phone size. Any console message of level warning or error fails it. axe-core checks accessibility.
+
+The test uses the GPU if there is one. In GitHub Actions there is none, so the CPU draws the planet there.
+
+## Repository layout
+
+| Path | What it is |
+|---|---|
+| `site/` | The website, exactly as served |
+| `site/index.html`, `impressum.html`, `404.html` | The pages |
+| `site/planet.js` | World generation, renderer, input |
+| `site/worlds.js` | The ten kinds of world, as data |
+| `site/moon.js` | The moon, the flight, the address of the Impressum |
+| `site/page.js` | Connects the page with the planet: labels, and where a city leads |
+| `site/cities.js` | Generated: the places the planet shows |
+| `content/` | What goes into `site/cities.js`, not served |
+| `tools/` | Local server, tests, screenshots, update of the repository list |
+| `docs/` | [How it works](docs/architecture.md), [definition of done](docs/dod.md) |
+
+`make` lists all commands.
+
+## Deployment
+
+nginx serves `site/`. The server is configured with BundleWrap in [bborbe/bw](https://github.com/bborbe/bw), which pins one commit of this repository. A push or a release here therefore changes nothing on the live site until that commit is updated and applied.
+
+## Licence
+
+[BSD-2-Clause](LICENSE). The font Archivo in `site/fonts/` is under the [SIL Open Font License](https://openfontlicense.org).
