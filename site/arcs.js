@@ -95,18 +95,22 @@ window.ARCS = kit => {
   }
   function light(place) { // fill the free slot; kinds: 0 uses, 1 used by, 2 beacon, 3 beacon of the place itself
     slots[current].on = false; current ^= 1;
-    const stand = p => p.d.map(x => x*(1 + stage.foot(p) - (stage.world.u.uLift || 0))); // longer than 1 if the place floats above the ground
-    const s = slots[current], data = s.data = [], a = place?.d && stand(place); s.age = s.power = 0; s.on = !!place; if (!place) return;
-    const ends = [...place.links.map(p => [p, 0]), ...place.linkedBy.map(p => [p, 1])].filter(([p]) => p.d); // never an arc to nowhere
-    const best = new Set([...ends].sort(([p], [r]) => r.size - p.size).slice(0, 5)); // the strongest few stay visible while nobody asks
+    const s = slots[current]; s.age = s.power = 0; s.on = !!place; s.data = []; s.place = place; if (!place) return;
+    s.ends = [...place.links.map(p => [p, 0]), ...place.linkedBy.map(p => [p, 1])].filter(([p]) => p.d); // never an arc to nowhere
+    s.best = new Set([...s.ends].sort(([p], [r]) => r.size - p.size).slice(0, 5)); // the strongest few stay visible while nobody asks
+    s.crowd = min(max((s.ends.length - 12)/70, 0), 1); fill(s); send();
+  }
+  function fill(s) { // where everything stands at the moment
+    const {place, ends, best} = s, slot = slots.indexOf(s), data = s.data = []; if (!place?.d) return;
+    const stand = p => p.d.map(x => x*(1 + stage.foot(p) - (stage.world.u.uLift || 0))), a = stand(place); // longer than 1 if the place floats above the ground
     ends.forEach((end, i) => {
       const [p, kind] = end, rank = best.has(end) ? .49 : 0;
       const spread = (i*.618034) % 1; // golden ratio: neighbours in the list get very different heights and phases
-      const b = stand(p); data.push(...a, kind + rank, ...b, current + .001 + spread*.998, ...b, 2 + rank, ...(p.tip || b), current + .25 + kind*.5);
+      const b = stand(p); data.push(...a, kind + rank, ...b, slot + .001 + spread*.998, ...b, 2 + rank, ...(p.tip || b), slot + .25 + kind*.5);
     });
-    data.push(...a, 3.49, ...(place.tip || a), current + .5); s.crowd = min(max((ends.length - 12)/70, 0), 1);
-    gl.bindBuffer(gl.ARRAY_BUFFER, lines); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([...slots[0].data, ...slots[1].data]), gl.DYNAMIC_DRAW);
+    data.push(...a, 3.49, ...(place.tip || a), slot + .5);
   }
+  function send() { gl.bindBuffer(gl.ARRAY_BUFFER, lines); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([...slots[0].data, ...slots[1].data]), gl.DYNAMIC_DRAW); }
   function glow(dt) { // true while something still grows or fades
     const still = by === 'tour' ? 1 : 0; let busy = abs(resting - still) > .002; resting = calm.matches ? still : resting + max(-dt/.3, min(dt/.8, still - resting));
     for (const s of slots) {
@@ -118,6 +122,7 @@ window.ARCS = kit => {
   }
   function draw(time) {
     const n = (slots[0].data.length + slots[1].data.length)/8; if (!q || !n || slots.every(s => s.power < .002)) return;
+    if (stage.moves) { slots.filter(s => s.data.length).forEach(fill); send(); } // the links go with the pieces
     gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const u = use(q), {cam, texA, view: {light}} = stage; unit(0, gl.TEXTURE_CUBE_MAP, texA, u.tA);
     gl.uniform2f(u.uRes, canvas.width, canvas.height); gl.uniform1f(u.uPx, canvas.width/canvas.clientWidth); gl.uniform1f(u.uWide, style.width); gl.uniform1f(u.uBeacon, style.beacon); gl.uniform1f(u.uRest, resting);

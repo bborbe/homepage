@@ -1018,7 +1018,7 @@ const kit = {gl, canvas, small, calm, HEAD, NOISE, SLOPE, CAM, LIT, GROUND, NOON
 // the flight to the moon and the Impressum there, see moon.js; null leaves the plain link
 const travel = window.MOON?.({gl, canvas, calm, small, HEAD, NOISE, FACEDIR, FSQ, CAM, NOON, program, cubemap, unit, use, mesh, empty, wake});
 // what the choice of a place needs to know, always as it is right now
-const stage = {first, tour, places, facing, face, foot: base, front: [.6, .69, .2], get cam() { return cam; }, get world() { return world; }, get view() { return view; }, get links() { return form?.links; }, get texA() { return texA; }, get running() { return running; }, get drag() { return drag; }, get pointer() { return drag ? null : pointer; }, get away() { return !!travel?.away; }};
+const stage = {first, tour, places, facing, face, foot: base, get moves() { return !!form?.foot; }, front: [.6, .69, .2], get cam() { return cam; }, get world() { return world; }, get view() { return view; }, get links() { return form?.links; }, get texA() { return texA; }, get running() { return running; }, get drag() { return drag; }, get pointer() { return drag ? null : pointer; }, get away() { return !!travel?.away; }};
 const arcs = window.ARCS?.({gl, canvas, calm, stage, HEAD, CAM, NOON, program, attrib, unit, use, project, at, wake});
 canvas.addEventListener('pointerdown', e => {
   if (drag) { dragged = true; return; } // a second finger: whatever this becomes, it is no tap
