@@ -398,8 +398,10 @@ class Test:
         until(page, "!document.documentElement.classList.contains('live')", "the end of the planet", self.patience)
         self.expect(not page.locator("#guide").is_visible(), "without a planet: buttons that do nothing")
         self.at_home(page, "homepage without its planet")
-        page = self.open(allow="CONTEXT_LOST")
+        page = self.open("/", (320, 240) if self.software else (960, 600), allow="CONTEXT_LOST")
         planet(page, self.patience)
+        if self.software:  # as in check_flight
+            page.evaluate(NO_DRAWING)
         page.evaluate("window.marked = true")
         page.evaluate("document.querySelector('footer a').click()")
         self.on_moon(page, "arrival on the moon", sameDocument=True)
