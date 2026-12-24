@@ -102,7 +102,7 @@ function build(places, rnd) {
 }
 return {
   sites: {reach: p => p.name ? p.size ? .062 + .085*p.size : .026 + .02*p.luck : .02 + .03*p.luck, gap: p => .056 + .135*p.size, small: named => named + 170, smallGap: .036},
-  ground, surface, build,
+  ground, surface, build, links: {beacon: .5},
   glow(time) {
     const u = use(ember), [W, H] = kit.size; cubes(u); gl.uniform1f(u.uT, time); gl.uniform2f(u.uRes, W, H); gl.uniform1f(u.uPx, H/430);
     gl.bindVertexArray(embers.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, embers.n);

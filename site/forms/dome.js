@@ -2,7 +2,7 @@
 // with gardens stand on its floor; the more it is used, the wider the crater and the more domes. Some small ones sit on table mountains.
 (window.FORMS ||= {}).dome = kit => {
 'use strict';
-const {gl, small, HEAD, NOISE, CAM, LIT, AIR, program, buffer, copies, use, cubes, norm, dot} = kit, {sin, cos, sqrt, max, floor} = Math;
+const {gl, small, HEAD, NOISE, CAM, LIT, AIR, program, copies, use, cubes, norm} = kit, {sin, cos, sqrt, max, floor} = Math;
 const TABLE = .30; // named places without size and with less luck than this stand on a table mountain
 
 /* ---------- ground: runs once, while the planet is baked ---------- */
@@ -98,7 +98,7 @@ const HALF = ball(4, .02), ROCK = ball(small ? 2 : 3, -2);
 const glass = program(DOME_V, DOME_F), stone = program(STONE_V, STONE_F); let domes, stones;
 
 function build(places, rnd) {
-  const glassy = [], rocky = [], top = Math.max(0, kit.heightAt(places[0]?.d || [0, 0, 1]));
+  const glassy = [], rocky = [];
   const beside = (d, away, turn) => { const e = norm([d[2], .001, -d[0]]), k = [d[1]*e[2]-d[2]*e[1], d[2]*e[0]-d[0]*e[2], d[0]*e[1]-d[1]*e[0]]; return norm([0,1,2].map(i => d[i] + (e[i]*cos(turn) + k[i]*sin(turn))*away)); };
   for (const p of places) {
     const R = p.reach*.72, turn = rnd()*6.3, ground = max(0, kit.heightAt(p.d))*kit.world.u.uRelief; p.foot = ground; p.top = ground + .01;
@@ -114,7 +114,7 @@ function build(places, rnd) {
 }
 return {
   sites: {reach: p => p.name ? p.size ? .08 + .10*p.size : .038 + .032*p.luck : .02 + .11*p.luck**4, gap: p => .080 + .125*p.size, small: named => named + 110, smallGap: .055},
-  ground, surface, build,
+  ground, surface, build, links: {beacon: .5},
   solid() {
     for (const [q, what, n] of [[glass, domes, HALF], [stone, stones, ROCK]]) { cubes(use(q)); if (q.u.uSeed) gl.uniform3f(q.u.uSeed, 3, 5, 7); gl.bindVertexArray(what.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, n.length/6, what.n); }
   },

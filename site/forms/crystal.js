@@ -2,7 +2,7 @@
 // and the taller they are, up to the size of a cathedral. The light in them is computed: each ray is bent, crosses the crystal and leaves it.
 (window.FORMS ||= {}).crystal = kit => {
 'use strict';
-const {gl, small, HEAD, NOISE, CAM, LIT, AIR, program, copies, use, cubes, norm} = kit, {sin, cos, sqrt, max, min, floor, PI} = Math;
+const {gl, small, HEAD, NOISE, CAM, LIT, AIR, program, copies, use, cubes, norm} = kit, {sin, cos, sqrt, max, floor} = Math;
 
 /* ---------- ground: runs once, while the planet is baked ---------- */
 // returns height, depth of the crevasse, and how much light comes from the crystals nearby
@@ -34,7 +34,7 @@ void main(){vec3 D=normalize(d);vec4 a=texture(tA,D),b=texture(tB,D);float px=le
  vec3 N=bend(normalize(uM*n0),w,(drift*.0007*snow+(layer*.0009+grit*.00012)*(1.-snow)+b.a*.002)*close);
  vec3 ice=mix(uPal[1],uPal[2],layer)*(.65+.7*b.a),g=mix(ice,mix(uPal[4],uPal[5],drift*.7+.3*b.a),snow);
  float open=.25+.75*hollow(D,up),shade=mu>-.1?lit(D,up,S):1.,ml=max(dot(N,uM*M),0.);ml*=.3+.7*lit(D,up,M);
- vec3 sun=sunTint(mu)*uSunK*mix(1.,.62,smoothstep(1.5,3.,length(uEye))),c=g*(sun*max(dot(N,uSun),0.)*shade+uFill*(.17*open+1.05*ml*ml*open));
+ vec3 sun=sunTint(mu)*uSunK*mix(1.,.5,smoothstep(1.5,3.,length(uEye))),c=g*(sun*max(dot(N,uSun),0.)*shade+uFill*(.17*open+1.05*ml*ml*open));
  // ice lets light through: a blue shine where it is thin, and glints on bare faces
  vec3 H=normalize(uSun+V),R=normalize(normalize(MOON)+V);float F=pow(1.-max(dot(N,V),0.),4.);
  c+=(1.-snow)*(sun*shade*pow(max(dot(N,H),0.),90.)*.8+uFill*(pow(max(dot(N,R),0.),50.)*.35+F*.25));
@@ -79,7 +79,7 @@ void main(){vec3 v=normalize(w-uEye),U=normalize(w),N=normalize(cross(dFdx(w),dF
  vec2 m2=max(fwidth(e),1e-4);float edge=1.-smoothstep(.5,2.1,min((1.-abs(e.x))/m2.x,abs(e.y)/m2.y));
  c+=(uFill*.5+sunTint(dot(U,uSun)+.1)*.7)*edge*(.18+.4*l.y);
  float frost=smoothstep(.20,.02,l.y+(grain-.5)*.14);c=mix(c,uPal[4]*uFill*(.16+.8*pow(max(dot(normalize(N+U),normalize(MOON)),0.),2.)),frost*.8);
- float reach=length(w-uEye);vec4 fog=air(v,reach,5);o=vec4(c*fog.a+fog.rgb,1);}`;
+ c*=mix(1.,.75,smoothstep(1.5,3.,length(uEye)));float reach=length(w-uEye);vec4 fog=air(v,reach,5);o=vec4(c*fog.a+fog.rgb,1);}`;
 
 // six sides and six faces of the tip; corner, ring, then place across the face (-1 to 1) and distance to the shoulder
 const shape = []; for (let i = 0; i < 6; i++) { const j = i + 1, side = (c, ring, across, below) => shape.push(c % 6, ring, across, below);
