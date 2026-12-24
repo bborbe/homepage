@@ -219,7 +219,7 @@ One frame took 5 to 7 ms at 2880×1720 on an M5 Max, measured in December 2026 f
 | Size of towers | `n`, `h`, `w` in `forms/city.js` |
 | Islands, waves, beaches | `forms/island.js` |
 | Camera, horizon, sun | `camera()` in `planet.js` |
-| Turning speed | `dt*.011` in `tick()`, twice |
+| Turning speed | `spin` of the world, or .011 radians per second in `tick()` |
 | Exposure | `uExp` at the end of `draw()` |
 | Flight time | `THERE` and `HOME` in `moon.js` |
 | Landing place and the view there | `B`, `lean`, `dip`, `low`, `end` in `camera()` in `moon.js` |

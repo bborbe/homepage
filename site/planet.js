@@ -954,7 +954,7 @@ function tick(now) {
     raf = requestAnimationFrame(tick); return;
   }
   fade = min(1, fade + dt*.9);
-  if (running) { time += dt; if (!drag && !arcs?.held) M = pole ? mul3(M, rot(pole, dt*.011)) : mul3(rot(AXIS, dt*.011), M); }
+  if (running) { time += dt; if (!drag && !arcs?.held) { const k = dt*(world.spin ?? .011); M = pole ? mul3(M, rot(pole, k)) : mul3(rot(AXIS, k), M); } }
   if (!drag && (Math.abs(spin[0]) + Math.abs(spin[1]) > 1e-5)) { turn(spin[0], spin[1]); spin = [spin[0]*.94, spin[1]*.94]; }
   look = [mix(look[0], aim[0], .05), mix(look[1], aim[1], .05)];
   const flying = travel?.tick(now), busy = arcs?.step(dt);
