@@ -654,6 +654,7 @@ function populate() {
     const d = place(near1 ? () => near(near1, .3) : ball, smallGap); if (d) cities.push({d, w: rnd() < .22 ? .55 + rnd()*.4 : .2 + rnd()*.28});
   }
   const luck = random(seed ^ 0x3c6ef372); for (const c of cities) { c.luck = luck(); c.reach = wide(c); c.top = c.foot = world.u.uLift || 0; }
+  form.sites?.arrange?.(cities, rnd);
   register(); if (form.ground) survey();
   // light density map
   if (texD) gl.deleteTexture(texD); texD = cubemap(256, false);
