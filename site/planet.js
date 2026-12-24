@@ -330,15 +330,9 @@ const HALOF = kind => HEAD + `#define HALO ${kind}\n` + NOISE + `in float a,h;in
 float ray(float d,float w){return exp(-d*d/(w*w));}
 void main(){vec3 c=vec3(0);vec2 e=vec2(r.x,r.y);
 #if HALO==0
- // corona and loops of fire
- float s=fbm(vec3(e*7.,h*2.2-uT*.05),5),s2=fbm(vec3(e*26.,h*3.-uT*.09),4),fa=fwidth(vn(e.xyx))+length(vec2(dFdx(e.x),dFdy(e.x)))+length(vec2(dFdx(e.y),dFdy(e.y))),fh=fwidth(h),fade=smoothstep(1.,.55,h);
+ // corona
+ float s=fbm(vec3(e*7.,h*2.2-uT*.05),5),s2=fbm(vec3(e*26.,h*3.-uT*.09),4),fade=smoothstep(1.,.55,h);
  c=(uHalo[0]*exp(-h*7.)*(.35+3.*s*s2)+uHalo[1]*pow(s,2.5)*s2*exp(-h*3.2)*3.)*fade;
- for(int i=0;i<15;i++){vec3 q=hash3(ivec3(i,7,3)),z=hash3(ivec3(i,17,9));float m=(float(i)+.8*q.x)*.418879,d=mod(a-m+3.14159,6.2831853)-3.14159;
-  float wide=.022+.085*q.y,high=.12+.62*q.z*q.z+.1*q.y;d+=(z.x-.5)*.35*h;if(abs(d)>wide*1.8||h>high*1.5)continue;
-  float l=length(vec2(d/wide,h/high)),f=min(fa/wide+fh/high,.2),along=atan(h/high,d/wide),live=.6+.4*sin(uT*.22+z.y*6.3);
-  for(int j=0;j<7;j++){float k=float(j),n=vn(vec3(along*1.7,k*5.3+q.x*40.,uT*.06))-.5,R=1.08-.085*k+n*.34,w=max(.011+.02*abs(n),f*.8);
-   c+=mix(uHalo[1],uHalo[2],.6-.08*k)*ray(l-R,w)*live*(.25+1.3*vn(vec3(along*3.+k*9.,k,uT*.1+q.y*9.)))*smoothstep(1.4,.3,h/high);}
-  c+=uHalo[0]*ray(l-.9,.35)*.22*live*fade;}
 #elif HALO==1
  // curtains: fine rays hanging from slow folds
  float t=uT*.05,on=smoothstep(.34,.62,vn(vec3(e*2.1+r.z,t*.6)))*.9+.1,fold=fbm(vec3(e*7.+r.z,t),3),fine=vn(vec3(e*70.+r.z,t*2.5))*.6+vn(vec3(e*190.,t*3.))*.4;
@@ -628,7 +622,7 @@ const order = (() => {
 })();
 const busiest = Math.log(1 + Math.max(1, ...places.map(p => p.linkedBy.length)));
 function populate() {
-  const {gap: room = p => .075 + .035*p.size, small: crowd = n => max(460, n + 220), smallGap = .04, reach: wide = () => 0} = form.sites || {};
+  const {gap: room = p => .075 + .035*p.size, small: crowd = n => max(460, n + 220), smallGap = .04, cluster: [together, around] = [.5, .3], reach: wide = () => 0} = form.sites || {};
   const rnd = random(seed), anchors = new Map(); cities = [];
   const ball = () => { const z = rnd()*2 - 1, a = rnd()*2*PI, r = sqrt(1 - z*z); return [r*cos(a), z*.86, r*sin(a)]; };
   const near = (c, r) => { const b = ball(); return [c[0]+b[0]*r, c[1]+b[1]*r, c[2]+b[2]*r]; };
@@ -651,8 +645,8 @@ function populate() {
   });
   const towns = crowd(cities.length);
   for (let i = cities.length; i < towns; i++) {
-    const near1 = cities.length && rnd() < .5 ? cities[floor(rnd()*cities.length)].d : null;
-    const d = place(near1 ? () => near(near1, .3) : ball, smallGap); if (d) cities.push({d, w: rnd() < .22 ? .55 + rnd()*.4 : .2 + rnd()*.28});
+    const near1 = cities.length && rnd() < together ? cities[floor(rnd()*cities.length)].d : null;
+    const d = place(near1 ? () => near(near1, around) : ball, smallGap); if (d) cities.push({d, w: rnd() < .22 ? .55 + rnd()*.4 : .2 + rnd()*.28});
   }
   const luck = random(seed ^ 0x3c6ef372); for (const c of cities) { c.luck = luck(); c.reach = wide(c); c.top = c.foot = world.u.uLift || 0; }
   register(); if (form.ground) survey();
@@ -715,6 +709,7 @@ function dress() {
   tones = Object.entries({...WORLDS.look.u, ...world.u}).map(([k, v]) => [v.length % 3 === 0 && v.length > 3 ? k + '[0]' : k, v]);
   root.style.setProperty('--lamp', world.accent); root.style.setProperty('--sky', world.link); root.style.setProperty('--shade', world.shade || '3,7,16'); root.dataset.world = sky ? world.id + '-' + sky.id : world.id; // Earth with something bright in its sky needs the darker title, too
   const name = document.getElementById('world'); if (name) name.textContent = sky ? world.name + ', ' + sky.name : world.name;
+  const what = document.getElementById('what'); if (what) what.textContent = world.form; // "Every island is ..."
   const rnd = random(seed ^ 0x2545f491);
   if (sky && sky !== painted) paintSky();
   if (world.u.uNebula) {

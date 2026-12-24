@@ -1,4 +1,4 @@
-:root{color-scheme:dark;--shade:3,7,16;--space:#030710;--ink:#eef5fb;--soft:#b3c5d6;--sky:#8fd0ff;--lamp:#ffb866;--line:rgba(160,205,240,.2);--pad:clamp(20px,4.4vw,72px)}
+:root{color-scheme:dark;--shade:3,7,16;--space:#030710;--ink:#eef5fb;--soft:#c2d1df;--sky:#8fd0ff;--lamp:#ffb866;--line:rgba(160,205,240,.2);--pad:clamp(20px,4.4vw,72px)}
 /* label and connections; arcs.js sets --arc-in and --arc-out for the world in view, the same colours as its arcs */
 :root{--label:rgba(3,8,18,.86);--label-line:rgba(160,205,240,.28);--label-ink:var(--ink);--label-soft:#c3d2e0;--arc-in:#ffb964;--arc-out:#6fdcff}
 *{box-sizing:border-box;min-width:0}

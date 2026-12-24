@@ -53,7 +53,7 @@ in float at,e;flat in float kind,slot,ph,len,rank;out vec4 o; // at: along the a
 uniform float uT,uFlow,uGain,uInk,uRest;uniform vec4 uSlot[2];uniform vec3 uHue[2]; // slot: age, strength, how crowded, seconds to grow
 vec3 tint(int i){return mix(uHue[i],uHue[i]*uHue[i],uInk*.75);} // by day only a deep colour stays a colour
 ` + look + `
-void main(){vec4 s=uSlot[int(slot)];s.y*=mix(1.,mix(.2,.72,rank),uRest*(1.-uInk*.5));float t=clamp(at,0.,1.),line=exp(-e*e*13.),soft=exp(-e*e*2.6)*(1.-e*e);
+void main(){vec4 s=uSlot[int(slot)];s.y*=mix(1.,mix(.2,.72,rank),uRest*(1.-uInk*.25));float t=clamp(at,0.,1.),line=exp(-e*e*13.),soft=exp(-e*e*2.6)*(1.-e*e);
  if(kind>1.5){ // the end of an arc lights up when the arc arrives
   float up=kind>2.5?1.:smoothstep(.75,1.4,s.x/s.w);vec3 c=kind>2.5?mix(tint(1),vec3(1),.55):tint(int(ph*2.));
   float b=(line*.9+soft*.35)*pow(1.-t,kind>2.5?1.6:1.3)*up*s.y*(kind>2.5?.6:mix(1.,.5,s.z));
