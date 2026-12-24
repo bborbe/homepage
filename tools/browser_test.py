@@ -69,17 +69,20 @@ HIDE_TEXT = """() => {
   return texts.map(({e, ...rest}) => { e.style.setProperty('color', 'transparent', 'important'); e.style.setProperty('transition', 'none', 'important'); return rest; });
 }"""
 SHOW_TEXT = "() => document.querySelectorAll('[style*=transparent]').forEach(e => { e.style.removeProperty('color'); e.style.removeProperty('transition'); })"
-LOWEST_CONTRAST = """async ([picture, texts]) => {
+# `spare` is how many pixels behind a line of text may be worse: in the dark a star is smaller than a letter and hides none
+LOWEST_CONTRAST = """async ([picture, texts, spare]) => {
   const image = new Image(); image.src = 'data:image/png;base64,' + picture; await image.decode();
   const c = Object.assign(document.createElement('canvas'), {width: image.width, height: image.height}).getContext('2d', {willReadFrequently: true}); c.drawImage(image, 0, 0);
   const light = v => { v /= 255; return v <= .04045 ? v/12.92 : ((v + .055)/1.055)**2.4; }, luminance = (r, g, b) => .2126*light(r) + .7152*light(g) + .0722*light(b);
   let worst = {ratio: 99};
   for (const {text, colour, lines} of texts) for (const [x, y, w, h] of lines) {
     const own = luminance(...colour), d = c.getImageData(x, y, Math.max(w, 1), Math.max(h, 1)).data;
+    const all = [];
     for (let i = 0; i < d.length; i += 4) {
-      const l = luminance(d[i], d[i+1], d[i+2]), ratio = (Math.max(l, own) + .05)/(Math.min(l, own) + .05);
-      if (ratio < worst.ratio) worst = {ratio, text, on: [d[i], d[i+1], d[i+2]], at: [Math.round(x + i/4 % Math.floor(w)), Math.round(y)]};
+      const l = luminance(d[i], d[i+1], d[i+2]); all.push([(Math.max(l, own) + .05)/(Math.min(l, own) + .05), i]);
     }
+    const [ratio, i] = all.sort((a, b) => a[0] - b[0])[Math.min(spare, all.length - 1)];
+    if (ratio < worst.ratio) worst = {ratio, text, on: [d[i], d[i+1], d[i+2]], at: [Math.round(x + i/4 % Math.floor(w)), Math.round(y)]};
   }
   return worst;
 }"""
@@ -218,11 +221,11 @@ class Test:
             places = ", ".join(" ".join(map(str, node["target"])) for node in rule["nodes"])
             self.problems.append(f"accessibility: {rule['help']} ({rule['id']}) at {places}")
 
-    def readable(self, page, where):
+    def readable(self, page, where, spare=0):
         """At least 4.5:1 for every text in view, measured against each single pixel behind it."""
         texts = page.evaluate(HIDE_TEXT)
         page.wait_for_timeout(100)
-        worst = page.evaluate(LOWEST_CONTRAST, [base64.b64encode(page.screenshot()).decode(), texts])
+        worst = page.evaluate(LOWEST_CONTRAST, [base64.b64encode(page.screenshot()).decode(), texts, spare])
         page.evaluate(SHOW_TEXT)
         self.expect(len(texts) > 3 and worst["ratio"] >= 4.5, f"{where}: contrast {worst['ratio']:.2f}, {worst}")
 
@@ -413,6 +416,39 @@ class Test:
                     page.wait_for_timeout(600)  # the text fades in
                     self.readable(page, f"{where}, Impressum")
                 page.context.close()
+
+    def check_dark_worlds(self):
+        """In the dark theme text is readable beside the whole globe, where it comes closest to something bright."""
+        if self.software:
+            return  # check_light_worlds takes long enough there
+        for world in WORLDS:
+            for size in ((1280, 800), PHONE):
+                page = self.open(f"/?type={world}&sky=none", size, motion=False, color_scheme="dark")
+                planet(page, self.patience)
+                for screens in (1.05, 1.6):
+                    page.evaluate("screens => scrollTo(0, innerHeight * screens)", screens)
+                    page.wait_for_timeout(200)
+                    self.readable(page, f"{world} {size[0]}x{size[1]}, {screens} screens down", spare=12)
+                page.context.close()
+
+    def check_small_windows(self):
+        """The switch for the theme never touches the name."""
+        for size in ((320, 568), (320, 200), (360, 560), (375, 548), (390, 844), (640, 400), (900, 600), (1280, 720)):
+            page = self.open(size=size, motion=False, script=f"({NO_DRAWING})()")
+            for theme in page.locator("#theme span").all():
+                a, b = theme.bounding_box(), page.locator("h1").first.evaluate("e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().toJSON(); }")
+                self.expect(a["y"] + a["height"] <= b["y"] or a["x"] >= b["right"], f"{size[0]}x{size[1]}: the switch {a} covers the name {b}")
+            page.context.close()
+
+    def check_lost_planet(self):
+        """If the graphics context is lost, the buttons of the planet go with it and the text stays."""
+        page = self.open(motion=False, allow="CONTEXT_LOST")
+        planet(page, self.patience)
+        self.expect(page.locator("#other").is_visible(), "no buttons beside the planet")
+        page.evaluate("document.getElementById('planet').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()")
+        until(page, "!document.documentElement.classList.contains('live')", "the end of the planet", self.patience)
+        self.expect(not page.locator("#guide").is_visible(), "without a planet: buttons that do nothing")
+        self.at_home(page, "homepage without its planet")
 
     def check_flight(self):
         """The animated flight to the Impressum and back, with Back, Escape and the link."""

@@ -1041,7 +1041,8 @@ addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !calm.ma
 const onScroll = () => { scroll = scrollY / (innerHeight * .95); wake(); };
 addEventListener('scroll', onScroll, {passive: true}); addEventListener('resize', () => { onScroll(); if (cam) { resize(); compose(); } wake(); });
 document.addEventListener('visibilitychange', () => { slow = []; if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else wake(); });
-canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); cancelAnimationFrame(raf); raf = 1; arcs?.hide(); root.classList.remove('live'); });
+const guide = document.getElementById('guide'); // what the planet is and its buttons: nothing to say without one
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); cancelAnimationFrame(raf); raf = 1; arcs?.hide(); root.classList.remove('live'); guide.hidden = true; });
 canvas.addEventListener('webglcontextrestored', () => location.reload());
 
 document.addEventListener('theme', () => { if (view) { tune(); arcs?.tint(); wake(); } });
@@ -1058,8 +1059,8 @@ const another = () => {
 };
 other.addEventListener('click', () => { const s = another(); arcs?.keep(null); document.dispatchEvent(new CustomEvent('planet:keep', {detail: {name: null}})); start(s); try { const u = new URL(location.href); u.searchParams.delete('type'); u.searchParams.delete('sky'); u.searchParams.set('seed', s); history.replaceState(null, '', u); } catch {} });
 calm.addEventListener('change', () => { running = !calm.matches; showPause(); wake(); });
-document.getElementById('controls').hidden = false; showPause(); onScroll();
+guide.hidden = false; showPause(); onScroll();
 window.PLANET = {ask: (name, how) => !!arcs?.ask(name, how), keep: (name, how) => !!arcs?.keep(name, how), get seed() { return seed; }, get missing() { return ready ? places.filter(p => !p.d).map(p => p.name) : null; }};
 // text paints first, the planet follows
-requestAnimationFrame(() => setTimeout(() => { start(seed, world); }, 30));
+requestAnimationFrame(() => setTimeout(() => { try { start(seed, world); } catch (e) { guide.hidden = true; throw e; } }, 30));
 })();
