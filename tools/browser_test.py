@@ -21,7 +21,7 @@ from playwright.sync_api import sync_playwright
 import serve
 from browser import launch, planet, until
 
-WORLDS = "earth ice lava gas ringed toxic desert storm ocean shattered".split()
+WORLDS = "earth ice lava gas ringed toxic desert storm ocean shattered sun asteroid aurora energy".split()
 DESKTOP, PHONE = (1440, 860), (390, 844)
 AXE = Path(importlib.util.find_spec("axe_playwright_python").origin).with_name("axe.min.js")
 
@@ -119,7 +119,7 @@ class Test:
             page.wait_for_timeout(50)
 
     def on_moon(self, page, what, **more):
-        return self.state(page, what, path="/impressum", lang="de", title="Impressum · Benjamin Borbe",
+        return self.state(page, what, path="/impressum", lang="en", title="Imprint · Benjamin Borbe",
                           homepage=False, impressum=True, flying=False, **more)
 
     def at_home(self, page, what, **more):
@@ -231,7 +231,7 @@ class Test:
         page.evaluate("window.marked = true")
         at_once = page.evaluate(f"() => {{ document.querySelector('footer a').click(); return ({STATE})(); }}")
         self.expect(at_once["impressum"] and not at_once["flying"], "reduced motion still gets the flight")
-        self.on_moon(page, "cut to the moon", sameDocument=True, focus="Impressum")
+        self.on_moon(page, "cut to the moon", sameDocument=True, focus="Imprint")
         self.accessible(page)
         self.moon(page)
         page.go_back()
@@ -250,7 +250,7 @@ class Test:
         for home in (page.go_back, lambda: page.keyboard.press("Escape"), lambda: page.click("#impressum .back")):
             page.click("footer a")
             self.expect(page.evaluate(STATE)["flying"], "no flight to the moon")
-            self.on_moon(page, "arrival on the moon", sameDocument=True, search="?seed=77", focus="Impressum")
+            self.on_moon(page, "arrival on the moon", sameDocument=True, search="?seed=77", focus="Imprint")
             home()
             self.at_home(page, "arrival at home", sameDocument=True, search="?seed=77", scroll=scroll)
 

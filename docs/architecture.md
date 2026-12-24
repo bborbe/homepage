@@ -20,7 +20,7 @@ GitHub ──────────────┘             └→ list in 
 | `site/index.html` | All texts and links. Between two markers it holds a generated list of projects |
 | `site/page.js` | Both sides: it puts names on labels and opens the right address |
 | `site/planet.js` | Places, light, geometry, input. No content |
-| `site/worlds.js` | Ten kinds of world as data: palettes and settings |
+| `site/worlds.js` | 14 kinds of world and six sky phenomena as data: palettes and settings |
 | `site/moon.js` | The moon, the flight there, and the address `/impressum` |
 | `site/site.css`, `moon.css`, `fonts.css` | Look of the page, of the Impressum, and the font (Archivo, two files in `site/fonts/`) |
 
@@ -32,7 +32,7 @@ There are no textures to download. The only input is the seed, 1862 unless the a
 
 ### 1. The seed picks a world
 
-`WORLDS.of(seed)` hashes the seed to one of ten kinds: Earthlike, ice, lava, gas giant, ringed giant, toxic, desert, storm, ocean, shattered. The seed also starts a small random number generator and moves the noise functions to another place, so two lava worlds have different cracks.
+`WORLDS.of(seed)` hashes the seed to one of 14 kinds: Earthlike, ice, lava, gas giant, ringed giant, toxic, desert, storm, ocean, shattered, star, asteroid, aurora, energy. `SKIES.of(seed, world)` adds something to the sky of about half of them. The seed also starts a small random number generator and moves the noise functions to another place, so two lava worlds have different cracks.
 
 Noise needs random values that are always the same for the same grid point. The popular one-liner `fract(sin(x) * 43758.5)` depends on how a GPU rounds `sin`. The terrain here uses an integer hash instead, because WebGL2 defines unsigned integer arithmetic exactly.
 
@@ -44,7 +44,7 @@ A cubemap is a texture on the six sides of a cube around the planet. Unlike a fl
 
 ### 3. People move in
 
-`populate()` looks for a part of the world with plenty of land and puts the named cities there, related ones next to each other. Then it adds a few hundred unnamed towns, so the rest is not empty. Gas and ocean worlds have no ground to build on; their cities stand on floating platforms.
+`populate()` looks for a part of the world with plenty of land and puts the named cities there, related ones next to each other. Then it adds a few hundred unnamed towns, so the rest is not empty. Gas, ocean and star worlds have no ground to build on; their cities stand on floating platforms.
 
 Every city becomes a group of towers, and roads lead to its nearest neighbours if there is not too much water in between. On the default planet that is about 16,000 boxes, all drawn with **one** instanced draw call. The windows are not geometry: the fragment shader decides per window whether the light is on, and fades to an average brightness when windows get smaller than a pixel. Otherwise the skyline would flicker.
 
@@ -62,7 +62,7 @@ Mountains need up to nine layers of noise, and three samples per point to know t
 
 One face per frame, six frames, then the planet appears. Text and links are there from the start and never wait for this.
 
-Earth has its own pair of shaders, `BAKE` for the ground and `PLF` for the surface. The other nine worlds share `FORM` and `SURF`, which are compiled only when such a world is shown.
+Earth has its own pair of shaders, `BAKE` for the ground and `PLF` for the surface. The other worlds share `FORM` and `SURF`, which are compiled only when such a world is shown. `FORM` exists once per `kind` of ground, chosen with `#if`: a single shader with all kinds took over a minute to compile.
 
 ### 5. One frame
 
@@ -91,9 +91,19 @@ Density falls exponentially with height. The planet's shadow is a cylinder with 
 
 It is not physically exact, but it runs in one pass over the screen. The colours of the air are just numbers in `worlds.js`, which is how lava worlds get a red rim.
 
+## Things in the sky
+
+A black hole, a wormhole, a nebula, a galaxy, a cosmic jet or dust clouds can stand behind a planet. They are the list `SKIES` in `worlds.js`. A world names the ones it accepts in `skies`: `[]` means none, nothing written means all. Seed 1862 never has one; `?sky=NAME` forces one, `?sky=none` removes it.
+
+`SKYBAKE` paints the phenomenon once into a square texture and `PHENF` draws that as one rectangle at infinity. The light around the black hole is really ray-marched, but only while painting. Discs seem to stream because two shifted copies fade into each other; galaxy and wormhole simply turn.
+
+Low orbit, the whole globe and the moon look in directions up to 45 degrees apart, so no fixed place in the sky is visible from all three. `heavens()` therefore turns the whole starry sky a little against the camera. `SKIES.at` holds the wanted places on the screen for wide and tall windows. The direction of the moon view is copied from `moon.js`, so change both.
+
+`halo` in a world is a band standing on the visible edge: loops of fire, aurora or electric arcs. From afar the aurora closes to a ring around the pole. `beam` is the light through the poles.
+
 ## The moon
 
-A click on "Impressum" flies to a moon, and the text appears there. Back, Escape and the link "Zurück zum Planeten" fly home.
+A click on "Impressum" flies to a moon, and the text appears there. Back, Escape and the link "Back to the planet" fly home.
 
 One number `p` goes from 0 (planet) to 1 (moon), and `want` says where it should go. Turning round in flight only changes the direction. `camera()` in `moon.js` takes the camera `planet.js` has computed and bends it: away from the planet, past the moon until both are in the picture, then down to the surface.
 
@@ -140,6 +150,8 @@ One frame took 5 to 7 ms at 2880×1720 on an M5 Max, measured in December 2026 f
 | Impressum | `site/index.html` **and** `site/impressum.html` |
 | Default planet | `seed` at the top of `planet.js` |
 | Colours, clouds, air, storms, rings of a kind of world | its entry in `worlds.js` |
+| Exposure, sky brightness, glow and bloom of all worlds | `WORLDS.look` in `worlds.js` |
+| Place and size of a sky phenomenon | `SKIES.at`, and `size` in its entry |
 | Cloud amount | `uCloud` in `worlds.js`, a higher first number means fewer clouds |
 | Thickness and colour of the air | `uHr`, `uTau`, `uSc`, `uAir` in `worlds.js` |
 | Detail of textures and mesh, mountain height | `FACE`, `GRID`, `RELIEF` at the top of `planet.js` |
@@ -158,6 +170,9 @@ To add a kind of world, append an entry to `worlds.js`, look at it with `?type=`
 ## Pitfalls
 
 - **Misspelt uniforms fail silently.** Everything in `u` of a world is handed to each shader that has a uniform of that name.
+- **Glow is squared several times in `SURF`.** Multiplying it before that burns out to white; `uGlowCap` limits the result. Look at the storm world with animation on.
+- **`pow()` of a negative number is undefined in GLSL.** Use `sq()`.
+- **`data-world` reads `earth-galaxy`** when there is a phenomenon, so CSS for one world needs `[data-world^=earth]`.
 - **`worlds.js` must be loaded before `planet.js`.**
 - **Unused uniforms do not exist.** The GLSL compiler removes them, so `use()` checks for both `uEye` and `uR` before it sets the camera.
 - **The planet mesh winds counter-clockwise.** With `gl.CW` you look at the inside of the far, sunlit half, which is surprisingly hard to recognise.

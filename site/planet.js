@@ -26,6 +26,8 @@ let world = WORLDS.find(w => w.id === query.get('type')) || WORLDS.of(seed);
 const DATA = window.CITIES || {}, places = (DATA.places || []).map(([name, note, group]) => ({name, group, links: [], linkedBy: []}));
 (DATA.places || []).forEach((row, i) => { for (const k of row[3] || []) if (places[k] && k !== i) { places[i].links.push(places[k]); places[k].linkedBy.push(places[i]); } });
 const called = name => places.find(p => p.name === name), first = called(DATA.first) || [...places].sort((a, b) => b.linkedBy.length - a.linkedBy.length)[0], tour = (DATA.tour || []).map(called).filter(Boolean);
+const SKIES = window.SKIES; // worlds.js: things far away in the sky
+let sky = null, wish = query.get('sky');
 
 /* ---------- shaders ---------- */
 const HEAD = `#version 300 es
@@ -80,18 +82,19 @@ uniform vec3 uDusk,uDay;
 vec3 sunTint(float mu){return mix(uDusk,uDay,smoothstep(-.02,.32,mu))*smoothstep(-.07,.16,mu);}
 const vec3 MOON=vec3(-.42,.52,.74);
 `;
-const SKYF = HEAD + NOISE + CAM + `in vec2 uv;out vec4 o;uniform vec3 uR,uU,uF,uStar;uniform vec4 uLens;uniform samplerCube tN;uniform float uNebula;
+const SKYF = HEAD + NOISE + CAM + `in vec2 uv;out vec4 o;uniform vec3 uR,uU,uF,uStar;uniform vec4 uLens;uniform samplerCube tN;uniform float uNebula,uSkyK,uFlare;uniform mat3 uTurn;
 void main(){vec2 q=uv*2.-1.;vec3 v=normalize(uF+uR*(q.x-uLens.z)*uLens.x+uU*(q.y-uLens.w)*uLens.y);
- vec3 c=vec3(.0011,.0022,.0055);
- float band=exp(-pow(dot(v,normalize(vec3(.55,.62,.5)))*3.2,2.));
- float dust=fbm(v*5.+3.,5);c+=band*dust*dust*vec3(.022,.03,.055);
- for(int k=0;k<2;k++){float f=k==0?130.:260.;vec3 p=v*f;ivec3 i=ivec3(floor(p));vec3 h=hash3(i);
+ vec3 c=vec3(.0011,.0022,.0055),z=uTurn*v;
+ float band=exp(-pow(dot(z,normalize(vec3(.55,.62,.5)))*3.2,2.));
+ float dust=fbm(z*5.+3.,5);c+=band*dust*dust*vec3(.022,.03,.055);
+ for(int k=0;k<2;k++){float f=k==0?130.:260.;vec3 p=z*f;ivec3 i=ivec3(floor(p));vec3 h=hash3(i);
   float on=step(k==0?.972:.955-band*.05,hash(i+ivec3(3,91,k)));vec3 r=fract(p)-.25-.5*h;
   c+=on*exp(-dot(r,r)*(k==0?90.:55.))*mix(vec3(1.,.8,.6),vec3(.65,.82,1.),h.x)*pow(h.y,3.)*(k==0?2.2:.7);}
  float m=max(dot(v,uSun),0.);
  if(uNebula>0.){vec3 n=texture(tN,v).rgb;c=c*(1.-.6*max(n.r,max(n.g,n.b)))+n*n*uNebula;}
+ if(uFlare>0.){vec3 s=normalize(cross(uSun,uU)),t=cross(s,uSun);float x=dot(v,s),y=dot(v,t);if(m>0.)c+=uStar*uFlare*(.10*exp(-abs(y)*260.-abs(x)*7.)+.05*exp(-abs(x)*260.-abs(y)*14.)+.035*exp(-abs(x-y)*160.-abs(x+y)*12.)+.035*exp(-abs(x+y)*160.-abs(x-y)*12.)+.12*exp(-length(vec2(x,y))*16.));}
  c+=uStar*(smoothstep(.99988,.99994,m)*22.+pow(m,2600.)*.9+pow(m,220.)*.05);
- o=vec4(c,1);}`;
+ o=vec4(c*uSkyK,1);}`;
 
 const PLV = HEAD + CAM + `layout(location=0) in vec3 aP;uniform samplerCube tA;uniform float uShell;out vec3 d,w;
 void main(){d=normalize(aP);float r=uShell>0.?uShell:1.+RELIEF*(max(textureLod(tA,d,1.).a,SEA)-SEA);w=uM*d*r;gl_Position=uVP*vec4(w,1);}`;
@@ -183,8 +186,8 @@ const DOWN = HEAD + `in vec2 uv;out vec4 o;uniform sampler2D t;uniform vec2 px;u
 void main(){vec3 c=vec3(0);for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec3 s=texture(t,uv+vec2(x,y)*px*1.2).rgb;if(uFirst>.5){s=min(s,vec3(12));float l=max(s.r,max(s.g,s.b));s*=smoothstep(.25,1.1,l);}c+=s*(x==0?2.:1.)*(y==0?2.:1.);}o=vec4(c/16.,1);}`;
 const UP = HEAD + `in vec2 uv;out vec4 o;uniform sampler2D t;uniform vec2 px;
 void main(){vec3 c=vec3(0);for(int y=-1;y<2;y++)for(int x=-1;x<2;x++)c+=texture(t,uv+vec2(x,y)*px).rgb*(x==0?2.:1.)*(y==0?2.:1.);o=vec4(c/16.,1);}`;
-const POST = HEAD + `in vec2 uv;out vec4 o;uniform sampler2D t,b;uniform float uFade,uExp;
-void main(){vec3 c=texture(t,uv).rgb+texture(b,uv).rgb*.34;c*=uFade*uExp;c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);c=pow(clamp(c,0.,1.),vec3(1./2.2));
+const POST = HEAD + `in vec2 uv;out vec4 o;uniform sampler2D t,b;uniform float uFade,uExp,uBloom;
+void main(){vec3 c=texture(t,uv).rgb+texture(b,uv).rgb*uBloom;c*=uFade*uExp;c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);c=pow(clamp(c,0.,1.),vec3(1./2.2));
  float n=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);o=vec4(c+(n-.5)/200.,1);}`;
 
 /* ---------- shaders for every world but Earth, compiled when first needed ---------- */
@@ -192,7 +195,7 @@ const STREETS = BAKE.slice(BAKE.indexOf('float streets'), BAKE.indexOf('void mai
 const FORM = kind => HEAD + `#define uKind ${kind}
 ` + NOISE + FACEDIR + STREETS + `
 in vec2 uv;layout(location=0) out vec4 A;layout(location=1) out vec4 B;
-uniform vec4 uForm,uSpot[3];uniform vec3 uCloudForm;uniform vec4 uCracks;uniform float uBump,uTexel,uCyclone,uStreak;
+uniform vec4 uForm,uSpot[3];uniform vec3 uCloudForm;uniform vec4 uCracks;uniform float uBump,uTexel,uCyclone,uStreak,uPeak;
 vec3 warp(vec3 p,int o){return vec3(fbm(p,o),fbm(p+5.2,o),fbm(p.zxy+9.7,o))-.5;}
 vec3 swirl(vec3 d,float k){for(int i=0;i<3;i++){vec4 s=uSpot[i];if(s.w<=0.)continue;float r=acos(clamp(dot(d,s.xyz),-1.,1.))/s.w,a=(i==1?-k:k)*exp(-r*r*1.5),c=cos(a);d=d*c+cross(s.xyz,d)*sin(a)+s.xyz*dot(s.xyz,d)*(1.-c);}return d;}
 float crystal(vec3 p){ivec3 c=ivec3(floor(p));vec3 f=fract(p);float m=-9.;
@@ -216,6 +219,7 @@ vec2 field(vec3 d){
 #if uKind==0
  {vec3 q=d+.22*2.*warp(d*2.1+uSeed,2);float c=fbm(q*uForm.x+uSeed,8),l=smoothstep(uForm.y-.015,uForm.y+.095,c);
   float h=(c-uForm.y)*1.5+l*(ridge(q*4.2+uSeed.zyx,7)*smoothstep(.4,.66,vn(q*2.3+uSeed.yxz+31.))*uForm.z+.02);
+  if(uPeak>0.){vec3 e=d-uSpot[2].xyz;float R=length(e+warp(d*8.+uSeed,5)*.09)/uSpot[2].w,g=ridge(d*15.+uSeed.zxy,7);h=mix(h,max(h,uPeak*(pow(max(1.-R*1.15,0.),2.2)*.75+pow(max(1.-R,0.),1.2)*g*.6)+.012),smoothstep(1.,.75,R));} // one great mountain
   return vec2(SEA+h,h<0.?exp(h*26.):exp(-h*60.));}
 #elif uKind==1
  {vec3 w=warp(d*2.6+uSeed,6),v=warp(d*15.+uSeed.zxy,5),q=d+w*.2+v*.07;float t=uForm.y,x=uForm.x;
@@ -252,6 +256,9 @@ vec2 field(vec3 d){
   if(uForm.w>0.){float R=R0+(fil-.5)*.12,m=1.-smoothstep(.86,.98,R);float ring=hit==0?.05+.3*smoothstep(-.6,.9,sin(R*15.+v.x*3.))*smoothstep(.1,.5,R):.12+.2*R;
    b=mix(b,ring,m);b=mix(b,.6,(1.-smoothstep(.04,.17,abs(R-1.08)))*.9);b=mix(b,.16,(1.-smoothstep(.02,.1,abs(R-1.3)))*.5);}
   return vec2(SEA+fil*.05*t,clamp(b,0.,1.));}
+#elif uKind==5
+ vec3 w=warp(d*2.6+uSeed,6),v=warp(d*9.+w*2.+uSeed.yzx,5),q=d+w*.3+v*.07;
+ float b=.02+(fbm(q*2.3+uSeed.zxy,6)-.5)*1.1+pow(ridge(q*6.5+uSeed,7),1.4)*.8+ridge(q*21.+v*2.+uSeed.yzx,5)*.28;return vec2(SEA+b*.05,clamp(b,0.,1.));
 #else
  vec3 w=warp(d*2.2+uSeed,6),v=warp(d*11.+uSeed.yzx,4),q=d+w*.16+v*.03;float a=facets(q*uForm.x+uSeed),b=facets(q*8.7+uSeed.zxy),c=facets(q*21.+uSeed.yxz),r=ridge(d*2.3+w*.6+uSeed.yzx,8),l=fbm(d*2.1+w*.5+uSeed.zxy,6);
  vec4 n=net(q*2.4+uSeed.zyx,.5);float cv=n.y*(1.-smoothstep(.0,.02,n.x/2.4+(b-.1)*.012));
@@ -272,7 +279,7 @@ void main(){vec3 d=faceDir(uv*2.-1.);
  B=vec4(st,smoothstep(.3,.72,cl),f.y,uKind==3?fbm(vec3(d.x*9.,d.y*60.,d.z*9.)+q*4.,5):fbm(d*24.,6));}`;
 
 const SURF = HEAD + CAM + LIT + `in vec3 d,w;out vec4 o;uniform samplerCube tA,tB,tD;uniform mat3 uCl;
-uniform vec3 uPal[6],uSea[2],uGlow[3],uFill,uLamp,uLamp2;uniform vec4 uMode;uniform vec2 uRise,uBeat,uGlowCap;uniform float uT,uFlash,uSunK,uGloss;uniform vec4 uMarble;
+uniform vec3 uPal[6],uSea[2],uGlow[3],uFill,uLamp,uLamp2;uniform vec4 uMode;uniform vec2 uRise,uBeat,uGlowCap;uniform float uT,uFlash,uSunK,uGloss,uGlowK,uSelf;uniform vec4 uMarble;
 float h1(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
 vec3 ramp(float x){x=clamp(x,0.,1.)*5.;int i=int(min(x,4.));return mix(uPal[i],uPal[i+1],smoothstep(0.,1.,x-float(i)));}
 void main(){vec3 D=normalize(d);vec4 a=texture(tA,D),b=texture(tB,D);float den=texture(tD,D).r;
@@ -292,13 +299,50 @@ void main(){vec3 D=normalize(d);vec4 a=texture(tA,D),b=texture(tB,D);float den=t
   float id=dot(D,vec3(3.1,5.3,4.1))+f*2.;k*=1.-.22*uBeat.x*(1.+sin(uT*.7+id*3.));k2=k*k;
   float fl=0.;if(uBeat.y>0.){for(int i=0;i<2;i++){float q=uT*(.11+.03*float(i))+float(i)*.5+.35,n=floor(q);vec3 z=normalize(vec3(h1(vec3(n,1.+float(i),2.)),h1(vec3(3.,n,4.)),h1(vec3(5.,6.+float(i),n)))-.5);
    fl+=smoothstep(.45,.95,dot(normalize(uM*D),normalize(vec3(z.xy,abs(z.z)+.3))))*exp(-fract(q)*7.)*smoothstep(0.,.03,fract(q));}fl*=uFlash;}
-  vec3 gl=(uGlow[0]*(k2+k*.05)+uGlow[1]*k2*k2+uGlow[2]*k2*k2*k2*k2)*(1.+fl*.8);c+=gl/(1.+max(gl.r,max(gl.g,gl.b))/uGlowCap.x);}
+  vec3 gl=(uGlow[0]*(k2+k*.05)+uGlow[1]*k2*k2+uGlow[2]*k2*k2*k2*k2)*(1.+fl*.8);c+=gl/(1.+max(gl.r,max(gl.g,gl.b))/uGlowCap.x)*uGlowK;}
  else c+=uGlow[0]*k+uGlow[1]*k2;
+ if(uSelf>0.){float q=b.b*.6+texture(tB,uCl*D).b*.6-.1;c+=ramp(q+f*.3)*uSelf*uGlowK*(.8+1.5*pow(1.-max(dot(N0,V),0.),3.));} // a star: two layers slide over each other
  float night=1.-smoothstep(-.12,.12,mu),px=length(fwidth(D))*300.;
  vec3 q=D*300.;vec3 iq=floor(q),fq=fract(q)-.5;float sp=step(.72,h1(iq+7.))*exp(-dot(fq,fq)*22.)*(1.-smoothstep(.35,1.1,px))*(1.-uMode.x);
  vec3 am=mix(uLamp,uLamp2,den);float net=b.r*den*(.35+.65*smoothstep(.05,.6,den));
  c+=land*night*am*(net*.8+den*den*den*.2+sp*den*1.8+den*.015)+wet*night*am*den*den*.22;
  o=vec4(c,1);}`;
+
+// a band standing on the ground, all round: along the visible edge, or around a pole
+const HALOV = HEAD + CAM + `layout(location=0) in vec2 aP;uniform mat3 uBelt;uniform vec4 uBand;uniform float uT;out float a,h;out vec3 r;
+void main(){a=aP.x*6.2831853;h=aP.y*.5+.5;r=vec3(cos(a),sin(a),uBand.z*3.7);
+ float c=uBand.x+uBand.w*(sin(a*3.+uT*.07+uBand.z*2.)*.6+sin(a*7.-uT*.05+uBand.z*5.)*.28+sin(a*2.+uT*.03)*.5);
+ vec3 d=uBelt*vec3(cos(a)*sin(c),cos(c),sin(a)*sin(c));gl_Position=uVP*vec4(d*(.996+h*uBand.y),1);}`;
+const HALOF = kind => HEAD + `#define HALO ${kind}\n` + NOISE + `in float a,h;in vec3 r;out vec4 o;uniform float uT,uGlowK,uDim;uniform vec3 uHalo[3];uniform vec2 uRes;
+float ray(float d,float w){return exp(-d*d/(w*w));}
+void main(){vec3 c=vec3(0);vec2 e=vec2(r.x,r.y);
+#if HALO==0
+ // corona and loops of fire
+ float s=fbm(vec3(e*7.,h*2.2-uT*.05),5),s2=fbm(vec3(e*26.,h*3.-uT*.09),4),fa=fwidth(vn(e.xyx))+length(vec2(dFdx(e.x),dFdy(e.x)))+length(vec2(dFdx(e.y),dFdy(e.y))),fh=fwidth(h),fade=smoothstep(1.,.55,h);
+ c=(uHalo[0]*exp(-h*7.)*(.35+3.*s*s2)+uHalo[1]*pow(s,2.5)*s2*exp(-h*3.2)*3.)*fade;
+ for(int i=0;i<15;i++){vec3 q=hash3(ivec3(i,7,3)),z=hash3(ivec3(i,17,9));float m=(float(i)+.8*q.x)*.418879,d=mod(a-m+3.14159,6.2831853)-3.14159;
+  float wide=.022+.085*q.y,high=.12+.62*q.z*q.z+.1*q.y;d+=(z.x-.5)*.35*h;if(abs(d)>wide*1.8||h>high*1.5)continue;
+  float l=length(vec2(d/wide,h/high)),f=min(fa/wide+fh/high,.2),along=atan(h/high,d/wide),live=.6+.4*sin(uT*.22+z.y*6.3);
+  for(int j=0;j<7;j++){float k=float(j),n=vn(vec3(along*1.7,k*5.3+q.x*40.,uT*.06))-.5,R=1.08-.085*k+n*.34,w=max(.011+.02*abs(n),f*.8);
+   c+=mix(uHalo[1],uHalo[2],.6-.08*k)*ray(l-R,w)*live*(.25+1.3*vn(vec3(along*3.+k*9.,k,uT*.1+q.y*9.)))*smoothstep(1.4,.3,h/high);}
+  c+=uHalo[0]*ray(l-.9,.35)*.22*live*fade;}
+#elif HALO==1
+ // curtains: fine rays hanging from slow folds
+ float t=uT*.05,on=smoothstep(.34,.62,vn(vec3(e*2.1+r.z,t*.6)))*.9+.1,fold=fbm(vec3(e*7.+r.z,t),3),fine=vn(vec3(e*70.+r.z,t*2.5))*.6+vn(vec3(e*190.,t*3.))*.4;
+ float lift=(.03+.22*smoothstep(.3,.75,vn(vec3(e*3.1+r.z*2.,t*.8))))*(1.-.5*r.z/7.4),H=h-lift,high=.35+.75*fold+.35*vn(vec3(e*28.+r.z,t*1.5)),y=max(H,0.)/high,p=smoothstep(-.012,.035+.03*fold,H)*exp(-y*3.4)*smoothstep(1.,.7,h);
+ c=mix(uHalo[0],uHalo[1],smoothstep(.05,.5,y))*p*(.25+1.5*fine*fine)*(.4+1.4*fold)*on*1.5+uHalo[2]*exp(-y*1.7)*smoothstep(.12,.5,H)*smoothstep(1.,.6,h)*fine*on*.5;
+#else
+ // electric shell with arcs that leave it
+ c=uHalo[2]*exp(-h*75.)*2.2+uHalo[1]*exp(-h*13.)*.5+uHalo[0]*exp(-h*4.)*.4*(.4+1.2*fbm(vec3(e*6.,h*4.-uT*.08),4));
+ float j=(vn(vec3(e*13.,uT*.35))-.5)*.10+(vn(vec3(e*37.,uT*.6))-.5)*.045+(vn(vec3(e*110.,uT*.6))-.5)*.016;
+ for(int i=0;i<4;i++){float q=float(i),n=vn(vec3(e*1.2+q*7.3,uT*.05+q)),y=(n-.42)*(1.1+.25*q)+j*(.8+.3*q),d=h-y,f=max(length(vec2(dFdx(d),dFdy(d))),.0012),on=smoothstep(.42,.7,vn(vec3(e*2.6+q*3.7,uT*.09+q*5.)));
+  c+=(uHalo[2]*ray(d,f*.75)*1.2+uHalo[1]*exp(-abs(d)*34.)*.16)*on*smoothstep(.0,.06,y)*smoothstep(1.,.7,h);}
+#endif
+ c*=mix(1.,.12+.88*smoothstep(.2,.68,gl_FragCoord.x/uRes.x),uDim);o=vec4(c*uGlowK,0);}`;
+const BEAMV = HEAD + CAM + `layout(location=0) in vec2 aP;uniform vec3 uPole;uniform vec4 uBeam;out vec2 q;
+void main(){q=vec2(aP.y,aP.x);vec3 p=uPole*uBeam.x*(.985+aP.x*uBeam.y);vec3 s=normalize(cross(uPole,uEye-p));gl_Position=uVP*vec4(p+s*aP.y*uBeam.z*(1.+aP.x*.5),1);}`;
+const BEAMF = HEAD + `in vec2 q;out vec4 o;uniform vec3 uHalo[3];uniform float uT,uGlowK;
+void main(){float x=q.x*q.x,l=1.-q.y,p=.85+.15*sin(q.y*34.-uT*2.2);o=vec4((uHalo[2]*exp(-x*260.)*1.7*p+uHalo[1]*exp(-x*34.)*.6+uHalo[0]*exp(-x*5.)*.32*(1.-x))*smoothstep(0.,.75,l)*(1.+2.5*exp(-q.y*26.))*uGlowK,0);}`;
 
 // smoke behind the planet, baked once into a cubemap fixed to the camera's space
 const NEB = HEAD + NOISE + FACEDIR + `in vec2 uv;out vec4 o;uniform vec3 uNeb[3];uniform vec4 uNebForm;uniform float uNebDark;
@@ -312,7 +356,7 @@ const RINGV = HEAD + CAM + `layout(location=0) in vec2 aP;uniform mat3 uBelt;uni
 void main(){float a=aP.x*6.28319;k=aP.y*.5+.5;l=vec3(cos(a),0,sin(a))*mix(uRad.x,uRad.y,k);w=uBelt*l;gl_Position=uVP*vec4(w,1);}`;
 const RINGF = HEAD + NOISE + CAM + LIT + `in vec3 w,l;in float k;out vec4 o;uniform sampler2D tR;uniform vec3 uRing;uniform float uT;
 void main(){vec4 t=texture(tR,vec2(k,.5));float s=dot(w,uSun),sh=s>0.?1.:smoothstep(.97,1.05,length(w-uSun*s));vec3 V=normalize(w-uEye);
- if(uRing.x>0.){float a=uT*.012,c=cos(a),n=sin(a);vec3 p=vec3(l.x*c-l.z*n,0,l.x*n+l.z*c);float f=fbm(p*5.+3.,5);t.a*=smoothstep(.36,.62,f)*(.55+.9*vn(p*42.));}
+ if(uRing.x>0.){float a=uT*.012,c=cos(a),n=sin(a);vec3 p=vec3(l.x*c-l.z*n,0,l.x*n+l.z*c);float f=fbm(p*5.+3.,5);if(uRing.x>1.5){float g=fbm(p*vec3(13.)+f*2.,5);t=vec4(mix(texture(tR,vec2(.3,.5)).rgb,texture(tR,vec2(.62,.5)).rgb,g),smoothstep(0.,.3,k)*smoothstep(1.,.5,k)*smoothstep(.35,.75,g)*.8);}t.a*=smoothstep(.36,.62,f)*(.55+.9*vn(p*42.));}
  float fw=pow(max(dot(V,uSun),0.),5.);vec3 c=t.rgb*t.rgb*(uDay*sh*(1.05+1.5*fw)+.05)*uRing.y;o=vec4(c,t.a*uRing.z);}`;
 const ROCKV = HEAD + NOISE + CAM + `layout(location=0) in vec3 aP;layout(location=1) in vec4 iA;layout(location=2) in vec4 iB;uniform mat3 uBelt;uniform vec4 uMoon;uniform float uT;out vec3 w,l,n;
 void main(){vec3 q=normalize(aP),p,c;l=q;
@@ -327,6 +371,95 @@ void main(){vec3 V=normalize(uEye-w),N=normalize(cross(dFdx(w),dFdy(w)));if(dot(
  float s=dot(w,uSun),sh=s>0.?1.:smoothstep(.97,1.04,length(w-uSun*s));vec3 g=uRockC*(.45+1.1*f);
  vec3 c=g*uDay*2.4*max(dot(N,uSun),0.)*sh+g*uFill*(.12+(uMoon.w>0.?1.3:.5)*max(dot(N,normalize(MOON)),0.))+uRim*pow(1.-max(dot(S,V),0.),3.)*.45*(.3+.7*sh);
  float e=(1.-smoothstep(0.,.035,abs(vn(l*2.2+9.)-.5)))*smoothstep(.5,.62,vn(l*1.3+30.));c+=uGlow[1]*e*uEmber;o=vec4(c,1);}`;
+
+/* ---------- sky phenomena: baked once into a picture, then moved a little ---------- */
+const SKYBAKE = kind => HEAD + `#define SKY ${kind}\n` + NOISE + `in vec2 uv;out vec4 o;uniform float uSpan;
+float sq(vec2 p){return dot(p,p);}
+mat2 turn(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
+vec3 fire(float x){return mix(mix(vec3(.20,.03,.008),vec3(1.,.33,.06),smoothstep(0.,.5,x)),vec3(1.,.82,.55),smoothstep(.45,1.,x));}
+vec3 warp(vec3 p,int n){return vec3(fbm(p,n),fbm(p+5.2,n),fbm(p.zxy+9.7,n))-.5;}
+float grains(vec2 p,float f,float some){vec3 g=vec3(p*f,1.);ivec3 i=ivec3(floor(g));vec3 h=hash3(i);return step(1.-some,hash(i+ivec3(5,9,2)))*exp(-sq(fract(g.xy)-.3-.4*h.xy)*mix(420.,60.,h.z*h.z*h.z))*(.15+1.3*h.z*h.z);}
+float glint(vec2 d,float s){d=abs(d)/s;return exp(-sq(d)*9.)*2.+exp(-length(d)*3.2)*.35+exp(-d.y*26.-d.x*1.7)*.5+exp(-d.x*26.-d.y*1.7)*.5;}
+void main(){vec2 p=(uv*2.-1.)*uSpan;float r=length(p),an=atan(p.y,p.x);vec3 c=vec3(0);float a=0.;
+#if SKY==1
+ // light bent round a black hole: every pixel follows its ray, 1 unit is the radius of the shadow
+ const float I=.2;vec3 n=vec3(0,cos(I),sin(I)),x=vec3(p*2.6,24.),v=vec3(0,0,-1),e2=cross(n,vec3(1,0,0));vec3 k=cross(x,v);float h2=dot(k,k),T=1.,fold=1.;
+ for(int i=0;i<260;i++){float q=dot(x,x),l=sqrt(q);if(l<1.){a=1.;break;}if(l>27.&&dot(x,v)>0.)break;
+  float dt=clamp(.045*l*l/(1.+.12*l),.02,.9);vec3 y=x;v+=-1.5*h2*x/(q*q*l)*dt;x+=v*dt;float s0=dot(y,n),s1=dot(x,n);
+  if(s0*s1<0.){vec3 z=mix(y,x,s0/(s0-s1));float d=length(z);vec2 f=vec2(dot(z,vec3(1,0,0)),dot(z,e2))/d;
+   float sp=2.4*log(d),cs=cos(sp),sn=sin(sp);vec3 g=vec3(f.x*cs-f.y*sn,f.x*sn+f.y*cs,0.);
+   float w=fbm(vec3(g.xy*1.3,d*1.9)+3.,6),w2=ridge(vec3(g.xy*2.1,d*3.7)+9.,5),den=smoothstep(2.5,3.5,d)*smoothstep(11.5,4.2,d)*(.25+1.5*w*w2*2.);
+   float hot=pow(3.4/d,1.25)*(.45+.95*w),shift=1.+.55*f.x*sqrt(3./d);c+=T*fire(hot*.86)*den*shift*pow(4./d,1.5)*1.15*fold;fold=.3;T*=1.-clamp(den*.8,0.,.93);}}
+ a=max(a,1.-T);
+ float ring=exp(-sq(vec2(r-1.012))/.0006);c+=vec3(1.,.8,.55)*ring*.9*smoothstep(-.35,.1,p.y);
+ float y=abs(p.y),jw=.045+.05*y,j=exp(-p.x*p.x/(jw*jw))*smoothstep(.95,1.25,y)*exp(-y*(p.y>0.?.42:1.1));c+=vec3(.32,.5,1.)*j*(.35+1.1*fbm(vec3(p.x*9.,p.y*1.3,4.),5))*(p.y>0.?1.:.4);
+ float re=length(p*vec2(1.,3.)),st=fbm(vec3(cos(an+log(re+.1)*1.5)*1.5,sin(an+log(re+.1)*1.5)*1.5,re*2.2),6);c+=mix(vec3(.05,.035,.09),vec3(.32,.12,.05),st)*smoothstep(.46,.75,st)*exp(-re*.24)*(1.-a);
+#elif SKY==2
+ // a tunnel of spiralling light
+ float u=an+2.3*log(r+.02),lr=log(r+.02);vec3 g=vec3(cos(u),sin(u),0.);
+ float n1=ridge(g*5.5+vec3(0,0,lr*1.3),6),n2=ridge(g*15.+vec3(3,0,lr*2.1),5),n3=ridge(g*38.+vec3(0,7,lr*3.),3),lo=fbm(g*1.5+vec3(4,4,lr*1.8),4);
+ float wall=smoothstep(.93,1.12,r)*exp(-(r-1.)*.85),b=pow(n1,2.2)*1.1+pow(n2,3.)*1.4+pow(n3,4.)*.9;
+ vec3 hue=mix(vec3(.30,.13,.95),vec3(.09,.32,1.),smoothstep(.38,.62,lo+.12*cos(an-.6)));hue=mix(hue,vec3(.35,.75,1.),smoothstep(1.2,2.4,b));
+ float hot=exp(-sq((p-vec2(1.02,-.42))/vec2(.42,.55)));c=hue*wall*(.10+b*1.25)*(.7+.9*cos(an+.5)*cos(an+.5));c+=vec3(.6,.8,1.)*hot*(.15+b)*smoothstep(.86,1.02,r)*.85;
+ c+=vec3(.55,.45,1.)*exp(-sq(vec2(r-1.02,0.))/.0016)*(.35+.8*n2);
+ c+=mix(vec3(.7,.6,1.),vec3(1.,.6,.8),lo)*grains(p,9.,.12)*wall*1.6;
+ c+=vec3(.012,.02,.09)*smoothstep(1.05,.2,r)+vec3(.05,.07,.28)*smoothstep(.55,1.,r)*smoothstep(1.06,.98,r);a=smoothstep(1.12,.9,r)*.94+.5*wall;
+#elif SKY==3
+ // glowing gas, dark dust with bright edges
+ vec2 q=turn(-.65)*p;vec3 z=vec3(p*.62,2.3),w=warp(z*1.1,5),w2=warp(z*3.+w*2.,5);float m=exp(-q.x*q.x*.085-q.y*q.y*(.32+.06*q.x));
+ float gas=fbm(z*1.25+w*1.7+w2*.35,8),dust=fbm(z*1.15+w*2.1+w2*.5+vec3(7,3,1),9)+.045*sin(q.y*1.7+.9),d=smoothstep(.475,.56,dust),edge=(dust<.492?exp((dust-.492)*24.):exp(-sq(vec2((dust-.492)/.012,0.))))*(.25+1.5*smoothstep(.35,.7,fbm(z*2.+w*3.+4.,5))),fil=pow(ridge(z*2.6+w*2.6+w2,7),2.5);
+ vec3 mag=vec3(1.,.12,.62),vio=vec3(.42,.16,1.),blu=vec3(.08,.30,1.),red=vec3(1.,.10,.16);
+ vec3 hue=mix(vio,mag,smoothstep(-.05,.10,w.x+.05*q.y));hue=mix(hue,blu,smoothstep(.02,.13,w.y-.02));hue=mix(hue,red,smoothstep(.6,2.6,q.x)*smoothstep(-.4,.7,q.y));
+ float e=smoothstep(.34,.72,gas)*m;c=hue*e*(.34+1.5*fil)*(1.-.9*d)*1.2+mix(hue,vec3(1.,.55,.78),.42*edge)*edge*m*(.3+1.5*gas)*(.35+fil*1.6)*1.1;
+ c+=hue*exp(-sq(p)*.9)*.35*(1.-d);
+ vec2 s1=p-vec2(-.35,1.05),s2=p-vec2(1.35,-.75),s3=p-vec2(.75,-1.9);c+=vec3(.35,.65,1.)*(glint(s1,.34)*.9+glint(s2,.24)*.8+glint(s3,.2)*.7+exp(-sq(s1)*2.2)*.28+exp(-sq(s2)*3.5)*.3);
+ c+=mix(vec3(1.,.8,.85),vec3(.7,.8,1.),w.z*4.+.5)*grains(p,11.,.10)*m*1.2;a=clamp(m*(.25+.75*d),0.,.93);
+#elif SKY==4
+ // a spiral galaxy seen from above; it is tilted while drawing
+ vec3 w=warp(vec3(p*1.6,3.),5);float rr=r+.06*w.z,u=an+w.x*.55,sp=u-2.9*log(rr+.16),arm=pow(.5+.5*cos(2.*sp),1.7),arm2=pow(.5+.5*cos(2.*sp+1.9),4.)+.35*pow(.5+.5*cos(4.*sp+.6),3.);
+ float s=u-3.3*log(rr+.16);vec3 g=vec3(cos(s),sin(s),0.);float n=fbm(g*3.2+vec3(0,0,rr*5.),7),nf=ridge(g*7.+vec3(2,1,rr*11.),6),lane=smoothstep(.42,.62,fbm(g*4.+vec3(5,5,rr*7.),7))*smoothstep(2.1,.5,rr)*smoothstep(.16,.42,rr);
+ float body=exp(-rr*1.05)*smoothstep(3.3,2.2,rr);vec3 warm=vec3(1.,.62,.34),cool=vec3(.13,.28,1.);
+ c=mix(warm,cool,smoothstep(.35,1.25,rr+.25*w.y))*body*((arm+arm2*.6)*(.15+1.9*n*nf*1.6)+.10)*2.6;c*=1.-.82*lane;
+ c+=vec3(1.,.72,.42)*(exp(-rr*rr*13.)*2.3+exp(-rr*3.3)*.75*(1.-.55*lane));c+=vec3(1.,.93,.8)*exp(-rr*rr*60.)*2.;
+ float kn=grains(p,13.,.22)*arm*body;c+=mix(vec3(.45,.6,1.),vec3(1.,.35,.55),step(.62,vn(vec3(p*5.,8.))))*kn*5.*smoothstep(.5,1.1,rr);a=clamp(body*1.5+exp(-rr*3.),0.,.85);
+#elif SKY==5
+ // a bright disc with a beam of light through its middle
+ vec2 q=vec2(p.x,p.y/.36);float d=length(q),b=atan(q.y,q.x),s=b+1.7*log(d+.1);vec3 g=vec3(cos(s),sin(s),0.);
+ float n=fbm(g*2.+vec3(0,0,d*5.5),7),f=ridge(g*4.+vec3(1,2,d*10.),6),ringy=.55+.45*sin(d*13.+n*7.),den=smoothstep(4.4,1.2,d)*smoothstep(.10,.24,d);
+ c=fire(pow(.75/(d+.28),1.05)*(.42+.8*n))*den*(.12+1.5*n*ringy+.9*f*f)*pow(1./(d+.45),1.25)*1.5;c+=mix(vec3(.16,.05,.20),vec3(.42,.10,.12),n)*smoothstep(.42,.7,n)*smoothstep(4.6,2.2,d)*.35;a=clamp(den*(.35+n),0.,.9);
+ float y=abs(p.y),back=p.y<0.?smoothstep(.55,1.35,y):1.,fall=exp(-y*(p.y>0.?.16:.45))*smoothstep(uSpan,uSpan*.5,y),wob=(fbm(vec3(p.y*2.4,3.,1.),4)-.5)*.012*y,x=p.x-wob;
+ float core=exp(-x*x/(.0009+.0010*y)),halo=exp(-abs(x)/(.09+.05*y)),st=fbm(vec3(x*16.,p.y*1.1,7.),5);
+ c+=(vec3(.75,.85,1.)*core*1.7+vec3(.20,.22,1.)*halo*(.25+1.*st)+vec3(.45,.15,.95)*exp(-abs(x)/(.32+.1*y))*.16*st)*fall*back;c+=vec3(1.,.92,.85)*exp(-dot(p,p)*46.)*2.6;
+ vec3 z=vec3(p*.7,5.),w=warp(z,5);float mist=fbm(z*1.5+w*2.,7);c+=mix(vec3(.10,.05,.38),vec3(.42,.07,.20),smoothstep(.4,-2.2,p.y))*smoothstep(.45,.8,mist)*exp(-r*r*.09)*.5;
+#else
+ // dust in front of a warm star: thick towards the star means a lit edge
+ vec2 L=vec2(.55,.2);vec3 z=vec3(p*.62,1.7),w=warp(z*1.2,5);vec2 q=turn(.75)*p;
+ #define THICK(P) (fbm(vec3((P)*.95,1.7)+w*.9,9)+.11*sin((turn(.75)*(P)).y*1.25+2.2)-.035*abs((turn(.75)*(P)).y))
+ float D=THICK(p),d=smoothstep(.47,.60,D);vec2 l=L-p;float far=length(l);l/=far+.001;
+ float g1=D-THICK(p+l*.07),g2=D-THICK(p+l*.2),g3=D-THICK(p+vec2(-.10,.17));float warmth=1./(1.+far*far*1.5),bil=ridge(vec3(p*2.4,3.)+w*2.2,7);
+ float m=smoothstep(uSpan*.98,uSpan*.45,r);
+ c=vec3(.016,.026,.045)*d*(.5+1.6*bil)+vec3(1.,.46,.17)*warmth*d*(clamp(g1*9.,0.,1.)*.95+clamp(g2*4.,0.,1.)*.55)*(.35+1.2*bil)+vec3(.30,.60,.85)*d*(clamp(g3*7.,0.,1.)*.55*(.3+1.1*bil)*smoothstep(1.2,-1.2,p.x-.5*p.y));
+ c+=vec3(1.,.42,.15)*(1.-d)*smoothstep(.40,.50,D)*warmth*.32+vec3(.07,.17,.30)*(1.-d)*smoothstep(.30,.50,D)*.55*smoothstep(1.,-1.5,p.x-.4*p.y);
+ c+=vec3(1.,.70,.42)*(glint(p-L,.5)*1.4*(1.-.45*d)+exp(-far*2.2)*.16*(1.-.8*d));c*=m;a=d*.96*m;
+#endif
+ float rim=smoothstep(1.,.72,length(uv*2.-1.));if(SKY==5||SKY==1)rim=smoothstep(1.,.8,max(abs(uv.x*2.-1.),abs(uv.y*2.-1.)));
+ o=vec4(sqrt(clamp(c*rim*.25,0.,1.)),a*rim);}`;
+// uSkyMap: half width in units of the object, speed of the flow, speed of turning, pulse; uTilt: angle, flatness, companion
+const PHENV = HEAD + `uniform vec3 uEye;uniform mat4 uVP;uniform mat3 uAt;uniform vec4 uSkyMap;out vec2 p;
+void main(){p=(vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.)*uSkyMap.x;gl_Position=uVP*vec4(uEye+uAt*vec3(p,1.)*3.,1);}`;
+const PHENF = HEAD + `in vec2 p;out vec4 o;uniform sampler2D tS;uniform vec4 uSkyMap,uTilt,uFriend,uGem;uniform float uT,uSkyK,uGlowK;
+vec4 at(vec2 q){vec4 c=texture(tS,q/uSkyMap.x*.5+.5);return vec4(c.rgb*c.rgb*4.,c.a);}
+vec4 disc(vec2 q){q=vec2(q.x*uTilt.x+q.y*uTilt.y,(q.y*uTilt.x-q.x*uTilt.y)/uTilt.z);float a=uT*uSkyMap.z,c=cos(a),s=sin(a);return at(vec2(q.x*c-q.y*s,q.x*s+q.y*c));}
+void main(){vec4 c;
+ if(uSkyMap.z!=0.){c=disc(p);if(uFriend.z>0.)c+=disc((p-uFriend.xy)/uFriend.z)*uFriend.w;}
+ else{vec2 q=vec2(p.x*uTilt.x+p.y*uTilt.y,p.y*uTilt.x-p.x*uTilt.y);
+  if(uSkyMap.y>0.){ // two shifted copies fade into each other, so the disc seems to stream for ever
+   float r=length(vec2(q.x,q.y/uTilt.z));vec2 v=vec2(-q.y/uTilt.z,q.x*uTilt.z)*uSkyMap.y/pow(max(r,.6),1.5);v*=min(1.,.7/max(length(v),.001))*smoothstep(uTilt.w,uTilt.w+.5,r);
+   float a=fract(uT*.11),b=fract(a+.5);c=mix(at(q-v*(a-.5)),at(q-v*(b-.5)),abs(a*2.-1.));}
+  else c=at(q);
+  c.rgb*=1.+uSkyMap.w*exp(-q.x*q.x*40.)*sin(abs(q.y)*5.-uT*1.6);}
+ c.rgb*=1.+uGem.z*exp(-dot(p-uGem.xy,p-uGem.xy)*5.)*sin(uT*.8);
+ o=vec4(c.rgb*uSkyK*uGlowK*uGem.w,c.a);}`;
 
 /* ---------- gl helpers ---------- */
 function program(vs, fs) {
@@ -381,7 +514,13 @@ function outfit() {
     if (world.kind !== undefined) P.form[world.kind] ||= program(FSQ, FORM(world.kind));
     if (world.ring && !P.ring) P.ring = program(RINGV, RINGF);
     if ((world.rocks || world.moon) && !P.rock) P.rock = program(ROCKV, ROCKF);
+    if (world.halo) (P.halo ||= [])[world.halo.kind] ||= program(HALOV, HALOF(world.halo.kind));
+    if (world.beam) P.beam ||= program(BEAMV, BEAMF);
   } catch (e) { console.error('Shaders for this world failed, showing Earth.', e); world = WORLDS[0]; }
+  sky = SKIES.find(k => k.id === wish) || SKIES.of(seed, world); wish = null;
+  if (sky?.kind) try { P.phen ||= program(PHENV, PHENF); if (!(P.skies ||= {})[sky.id]) P.skies[sky.id] = program(FSQ, SKYBAKE(sky.kind)); }
+  catch (e) { console.error('The sky phenomenon failed, showing plain stars.', e); sky = null; }
+  if (sky?.id === 'none') sky = null;
 }
 
 const empty = gl.createVertexArray();
@@ -541,7 +680,7 @@ function opening() {
 }
 
 /* ---------- what makes a world more than its ground ---------- */
-let tones = [], spots = new Float32Array(12), pole = null, swung = 0, texN, texR, ringBand, rocks;
+let tones = [], spots = new Float32Array(12), pole = null, swung = 0, texN, texR, texS, skyFBO, skyAt, painted, ringBand, rocks;
 const back = (m, v) => [0, 3, 6].map(i => m[i]*v[0] + m[i+1]*v[1] + m[i+2]*v[2]);
 const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
 const turnTo = (a, b, k = 1) => { a = norm(a); b = norm(b); return rot(norm(cross(a, b)), Math.acos(clamp(dot(a, b), -1, 1)) * k); };
@@ -554,10 +693,11 @@ function settle() { // the planet has its opening position: fix the storms and t
   pole = world.pole ? back(M, norm(world.pole)) : null; swung = 0;
 }
 function dress() {
-  tones = Object.entries(world.u).map(([k, v]) => [v.length % 3 === 0 && v.length > 3 ? k + '[0]' : k, v]);
-  root.style.setProperty('--lamp', world.accent); root.style.setProperty('--sky', world.link); root.style.setProperty('--shade', world.shade || '3,7,16'); root.dataset.world = world.id;
-  const name = document.getElementById('world'); if (name) name.textContent = world.name;
+  tones = Object.entries({...WORLDS.look.u, ...world.u}).map(([k, v]) => [v.length % 3 === 0 && v.length > 3 ? k + '[0]' : k, v]);
+  root.style.setProperty('--lamp', world.accent); root.style.setProperty('--sky', world.link); root.style.setProperty('--shade', world.shade || '3,7,16'); root.dataset.world = sky ? world.id + '-' + sky.id : world.id; // Earth with something bright in its sky needs the darker title, too
+  const name = document.getElementById('world'); if (name) name.textContent = sky ? world.name + ', ' + sky.name : world.name;
   const rnd = random(seed ^ 0x2545f491);
+  if (sky && sky !== painted) paintSky();
   if (world.u.uNebula) {
     const n = small ? 256 : 512; texN ||= cubemap(n, false);
     gl.bindFramebuffer(gl.FRAMEBUFFER, bakeFBO); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_CUBE_MAP_POSITIVE_X, null, 0); gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
@@ -575,14 +715,45 @@ function dress() {
     }
     texR ||= gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texR); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, n, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
-    if (!ringBand) { const m = 192, v = new Float32Array((m+1)*4); for (let i = 0; i <= m; i++) v.set([i/m, -1, i/m, 1], i*4); ringBand = {vao: gl.createVertexArray(), n: (m+1)*2}; gl.bindVertexArray(ringBand.vao); attrib(buffer(v), 0, 2); }
   }
+  if (!ringBand && (world.ring || world.halo || world.beam)) { const m = 256, v = new Float32Array((m+1)*4); for (let i = 0; i <= m; i++) v.set([i/m, -1, i/m, 1], i*4); ringBand = {vao: gl.createVertexArray(), n: (m+1)*2}; gl.bindVertexArray(ringBand.vao); attrib(buffer(v), 0, 2); }
   if (world.rocks || world.moon) {
     rocks ||= {...sphere(7), a: gl.createBuffer(), ball: sphere(20)}; const k = world.rocks, v = []; rocks.count = k ? small ? k.n >> 1 : k.n : 0;
     for (let i = 0; i < rocks.count; i++) v.push(rnd()*2*PI, mix(k.r0, k.r1, rnd()), (rnd() + rnd() - 1)*k.thick, k.size*(.18 + rnd()**5*1.5), rnd(), rnd(), rnd(), rnd());
     gl.bindVertexArray(rocks.vao); gl.bindBuffer(gl.ARRAY_BUFFER, rocks.a); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW); attrib(rocks.a, 1, 4, 8, 0, 1); attrib(rocks.a, 2, 4, 8, 4, 1);
   }
   gl.bindVertexArray(null);
+}
+function paintSky() {
+  const n = small ? 768 : 1536, u = P.skies[sky.id].u; painted = sky;
+  if (!texS) {
+    texS = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texS); gl.texStorage2D(gl.TEXTURE_2D, floor(Math.log2(n)) + 1, gl.RGBA8, n, n);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, skyFBO ||= gl.createFramebuffer()); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texS, 0);
+  gl.viewport(0, 0, n, n); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.useProgram(P.skies[sky.id].p);
+  gl.uniform3f(u.uSeed, 11.3, 4.7, 23.9); gl.uniform1f(u.uSpan, sky.map[0]); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texS); gl.generateMipmap(gl.TEXTURE_2D);
+}
+// Low orbit, the whole globe and the moon look in three directions, up to 45 degrees apart. One fixed star direction cannot be seen from all of them,
+// so with a phenomenon the starry sky as a whole turns a little less than the camera, and the phenomenon keeps its place among the stars.
+function heavens(at) {
+  if (!sky) { gl.uniformMatrix3fv(at, false, [1,0,0,0,1,0,0,0,1]); return; }
+  const {eye, lens: [X, T]} = cam, tall = clamp((1.15 - W/H)/.6, 0, 1), spots = SKIES.at.wide.map((a, i) => a.map((v, j) => mix(v + (sky.shift?.[i]?.[j] || 0), SKIES.at.tall[i][j], tall)));
+  const pitch = Math.asin(1/mix(1.36, 1.46, tall)) - Math.atan(mix(.2, .16, tall)*T); // as in camera()
+  const views = [[[0, sin(pitch), -cos(pitch)], 0, 0], [[0, 0, -1], mix(.42, .1, tall), mix(0, .1, tall)], [norm([2.3, -1.3, -11.4]), mix(.46, .1, tall), mix(.34, .03, tall)]]; // the last one as in moon.js
+  const [low, whole, moon] = views.map(([F, x, y], i) => { const R = norm(cross(F, [0, 1, 0])), U = cross(R, F), [px, py] = spots[i]; return [norm([0,1,2].map(j => F[j] + R[j]*(px - x)*X + U[j]*(py - y)*T)), U]; });
+  const far = ease(clamp((Math.hypot(...eye) - 5.5)/6, 0, 1)), blend = (a, b, t) => a.map((v, i) => norm([0,1,2].map(j => mix(v[j], b[i][j], t))));
+  const basis = ([d, up]) => { const x = norm(cross(d, up)); return [...x, ...cross(x, d), ...d]; }, b = basis(blend(blend(low, whole, cam.s), moon, far)), k = mix(mix(spots[0][2], spots[1][2], cam.s), spots[2][2], far)*T*(sky.size || 1);
+  skyAt = b.map((v, i) => i < 6 ? v*k : v);
+  gl.uniformMatrix3fv(at, false, mul3(basis(low), [b[0], b[3], b[6], b[1], b[4], b[7], b[2], b[5], b[8]]));
+}
+function phenomenon() {
+  if (!sky) return;
+  const u = use(P.phen), [turn, flat, hole] = sky.tilt; gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.CULL_FACE);
+  unit(0, gl.TEXTURE_2D, texS, u.tS); gl.uniformMatrix3fv(u.uAt, false, skyAt); gl.uniform4fv(u.uSkyMap, sky.map); gl.uniform4f(u.uTilt, cos(turn), sin(turn), flat, hole);
+  gl.uniform4fv(u.uFriend, sky.friend || [0, 0, 0, 0]); gl.uniform4f(u.uGem, ...(sky.gem || [0, 0, 0]), sky.glow || 1); gl.uniform1f(u.uT, time);
+  gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.disable(gl.BLEND);
 }
 function swing() { // scrolling away also orbits the planet, so rings are seen from a better side
   if (world.tilt && cam.s !== swung) { M = mul3(turnTo(world.pole, world.tilt, cam.s - swung), mul3(rot(app(M, pole), ahead*(cam.s - swung)), M)); swung = cam.s; }
@@ -594,18 +765,28 @@ function plan() {
   ahead = Math.atan2(dot(cross(a, b), n), dot(a, b));
 }
 function garnish() { // rings, rocks and a small moon, drawn over the air; depth keeps them behind the planet where they belong
-  const {ring, rocks: belt, moon} = world; if (!ring && !belt && !moon) return;
+  const {ring, rocks: belt, moon, halo, beam} = world; if (!ring && !belt && !moon && !halo && !beam) return;
   const n = pole ? app(M, pole) : [0, 1, 0], x = norm(cross(n, Math.abs(n[2]) < .9 ? [0, 0, 1] : [1, 0, 0])), basis = [...x, ...n, ...cross(x, n)]; let u;
   gl.disable(gl.CULL_FACE); gl.enable(gl.DEPTH_TEST);
   if (belt || moon) {
     u = use(P.rock); gl.uniformMatrix3fv(u.uBelt, false, basis); gl.uniform1f(u.uT, time); gl.disable(gl.BLEND); gl.depthMask(true);
     if (belt) { gl.uniform4f(u.uMoon, 0, 0, 0, 0); gl.bindVertexArray(rocks.vao); gl.drawElementsInstanced(gl.TRIANGLES, rocks.n, gl.UNSIGNED_INT, 0, rocks.count); }
     if (moon) {
-      const a = time*.012, at = [0,1,2].map(i => mix(moon.hero[i], moon.globe[i], cam.s)), p = app(rot([0, 1, 0], a), at);
+      const a = time*.012, aside = sky && world.id !== 'sun', from = aside ? [-.95, 1.22, .3] : moon.hero, to = aside && moon.globe[0] > 0 ? [-1, 1.02, .3] : moon.globe, at = [0,1,2].map(i => mix(from[i], to[i], cam.s)), p = app(rot([0, 1, 0], a), at);
       gl.uniform4f(u.uMoon, p[0]*min(1, W/H/1.6), p[1], p[2], mix(...moon.r, cam.s)); gl.uniform3fv(u.uRockC, moon.rgb ||= [1, 3, 5].map(i => (parseInt(moon.colour.slice(i, i+2), 16)/255)**2.2));
       gl.bindVertexArray(rocks.ball.vao); gl.drawElements(gl.TRIANGLES, rocks.ball.n, gl.UNSIGNED_INT, 0);
     }
     gl.depthMask(false); gl.enable(gl.BLEND);
+  }
+  if (halo) { // seen from low orbit it stands on the horizon; from afar it can close to a ring around its pole
+    gl.blendFunc(gl.ONE, gl.ONE); u = use(P.halo[halo.kind]); setCam(u); const near = halo.pole ? 1 - cam.s : 1, d = Math.hypot(...cam.eye), e = norm(cam.eye), up = halo.pole ? norm(halo.pole) : e;
+    const y = norm([0,1,2].map(i => mix(up[i], e[i], near))), z = norm(cross([1, 0, 0], y)), col = mix(halo.wide || 0, Math.acos(1/d), near);
+    gl.uniformMatrix3fv(u.uBelt, false, [...cross(y, z), ...y, ...z]); gl.uniform1f(u.uT, time); gl.uniform2f(u.uRes, W, H); gl.uniform1f(u.uDim, (1 - cam.s) * (halo.dim || 0)); gl.bindVertexArray(ringBand.vao);
+    for (let i = 0; i < (halo.layers || 1); i++) { gl.uniform4f(u.uBand, col + i*.05*(near - .4), halo.tall * (1 - i*.18), i, halo.wave || 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, ringBand.n); }
+  }
+  if (beam) {
+    gl.blendFunc(gl.ONE, gl.ONE); u = use(P.beam); gl.uniform3fv(u.uPole, n); gl.uniform1f(u.uT, time); gl.bindVertexArray(ringBand.vao);
+    for (const s of [1, -1]) { gl.uniform4f(u.uBeam, s, beam.long, beam.wide * mix(.3, 1, cam.s), 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, ringBand.n); }
   }
   if (ring) {
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
@@ -666,7 +847,7 @@ function draw() {
   const cl = rot([.1, .99, 0], time * .0035);
   gl.bindFramebuffer(gl.FRAMEBUFFER, ms.f); gl.viewport(0, 0, W, H); gl.depthMask(true); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
-  let u = use(P.sky); unit(0, gl.TEXTURE_CUBE_MAP, texN || texD, u.tN); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  let u = use(P.sky); unit(0, gl.TEXTURE_CUBE_MAP, texN || texD, u.tN); heavens(u.uTurn); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); phenomenon();
   gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
   u = use(world.kind === undefined ? P.planet : P.surf); cubes(u); if (u.uT) { gl.uniform1f(u.uT, time); gl.uniform1f(u.uFlash, calm.matches ? 0 : 1); } gl.uniform1f(u.uShell, 0); gl.uniformMatrix3fv(u.uCl, false, cl); gl.frontFace(gl.CCW); gl.bindVertexArray(mesh.vao); gl.drawElements(gl.TRIANGLES, mesh.n, gl.UNSIGNED_INT, 0);
   u = use(P.tower); cubes(u); gl.uniform1f(u.uOver, 0); gl.disable(gl.CULL_FACE); gl.bindVertexArray(towers.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 30, towers.n);
@@ -691,7 +872,7 @@ function draw() {
   u = use(P.up); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
   for (let i = bloom.length - 1; i > 0; i--) { const a = bloom[i], b = bloom[i-1]; gl.bindFramebuffer(gl.FRAMEBUFFER, b.f); gl.viewport(0, 0, b.w, b.h); unit(0, gl.TEXTURE_2D, a.t, u.t); gl.uniform2f(u.px, 1/a.w, 1/a.h); gl.drawArrays(gl.TRIANGLES, 0, 3); }
   gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H);
-  u = use(P.post); unit(0, gl.TEXTURE_2D, scene.t, u.t); unit(1, gl.TEXTURE_2D, bloom[0].t, u.b); gl.uniform1f(u.uFade, fade); gl.uniform1f(u.uExp, mix(1.1, .62, cam.s)); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  u = use(P.post); unit(0, gl.TEXTURE_2D, scene.t, u.t); unit(1, gl.TEXTURE_2D, bloom[0].t, u.b); gl.uniform1f(u.uFade, fade); gl.uniform1f(u.uExp, mix(...WORLDS.look.exposure, cam.s)); gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 
 /* ---------- places on the screen ---------- */
@@ -788,13 +969,14 @@ const pause = document.getElementById('pause'), other = document.getElementById(
 const showPause = () => { pause.textContent = running ? 'Pause' : 'Play'; };
 pause.addEventListener('click', () => { running = !running; showPause(); wake(); });
 // every kind of world comes up once before any returns, and never twice in a row
-let bag = [];
+let bag = [], lastSky = null; // the same phenomenon does not return directly either
 const another = () => {
+  lastSky = sky || lastSky;
   if (!bag.length) { bag = [...WORLDS]; for (let i = bag.length - 1; i > 0; i--) { const j = floor(Math.random()*(i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; } if (bag.at(-1) === world) bag.unshift(bag.pop()); }
   let next = bag.pop(); if (next === world) next = bag.pop() || WORLDS[1];
-  for (;;) { const s = 1 + floor(Math.random()*999998); if (WORLDS.of(s) === next) return s; }
+  for (;;) { const s = 1 + floor(Math.random()*999998); if (WORLDS.of(s) !== next) continue; const k = SKIES.of(s, next); if (k && k === lastSky) continue; lastSky = k || lastSky; return s; }
 };
-other.addEventListener('click', () => { const s = another(); arcs?.keep(null); document.dispatchEvent(new CustomEvent('planet:keep', {detail: {name: null}})); start(s); try { const u = new URL(location.href); u.searchParams.delete('type'); u.searchParams.set('seed', s); history.replaceState(null, '', u); } catch {} });
+other.addEventListener('click', () => { const s = another(); arcs?.keep(null); document.dispatchEvent(new CustomEvent('planet:keep', {detail: {name: null}})); start(s); try { const u = new URL(location.href); u.searchParams.delete('type'); u.searchParams.delete('sky'); u.searchParams.set('seed', s); history.replaceState(null, '', u); } catch {} });
 calm.addEventListener('change', () => { running = !calm.matches; showPause(); wake(); });
 document.getElementById('controls').hidden = false; showPause(); onScroll();
 window.PLANET = {ask: (name, how) => !!arcs?.ask(name, how), keep: (name, how) => !!arcs?.keep(name, how), get seed() { return seed; }, get missing() { return ready ? places.filter(p => !p.d).map(p => p.name) : null; }};

@@ -10,7 +10,7 @@ const onMoon = () => /\/impressum(\.html)?\/?$/.test(location.pathname);
 const local = location.protocol === 'file:', direct = onMoon();
 const footerLink = () => document.querySelector('footer a[href*="impressum"]');
 let homeTitle = document.title;
-const moonTitle = 'Impressum · Benjamin Borbe';
+const moonTitle = 'Imprint · Benjamin Borbe';
 
 // from disk there is no server that maps /impressum to impressum.html, so link the files themselves
 if (local) {
@@ -69,7 +69,7 @@ window.MOON = kit => {
   function go(moon) {
     if (want === moon) return; want = moon;
     if (moon && !root.classList.contains('away')) scrolled = scrollY;
-    document.title = moon ? moonTitle : homeTitle; root.lang = moon ? 'de' : 'en';
+    document.title = moon ? moonTitle : homeTitle;
     if (moon) rest(true);
     text.inert = true; root.classList.add('flying');
     if (moon) text.hidden = true;
