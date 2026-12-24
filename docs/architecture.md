@@ -130,10 +130,11 @@ Every part is optional except `build`.
 
 | Part | What it does |
 |---|---|
-| `sites` | Where places may stand. `gap`: smallest distance to the others in radians. `reach`: radius of the ground a place shapes, 0 for none. `small`: how many places there are in all, given the number of named ones. `smallGap`: distance for the small ones. `cluster`: which share of them keeps close to another place, and how close; `[.5, .3]` if left out. Which heights are allowed is `land` in the world; `floats: true` allows every height and keeps the designed opening position |
+| `sites` | Where places may stand. `gap`: smallest distance to the others in radians. `reach`: radius of the ground a place shapes, 0 for none. `small`: how many places there are in all, given the number of named ones. `smallGap`: distance for the small ones. `cluster`: which share of them keeps close to another place, and how close; `[.5, .3]` if left out. `arrange(places, rnd)`: called before the bake, may move places (`d`) once more; `kit.apart(places, gap)` pushes them apart. Which heights are allowed is `land` in the world; `floats: true` allows every height and keeps the designed opening position |
 | `ground` | GLSL for the bake. Gets the direction `d` and what the world's `kind` has made there: height (`SEA` = sea level, 0 to 1) and a mark. Returns height, mark, and a third value of your own. They end up in `texA.a`, `texB.b` and `texB.r`. `kind: 6` is a smooth ball to start from. Not possible with Earth's own ground (no `kind`) |
-| `surface` | GLSL for the ground on the screen, instead of `SURF`. Everything declared in `SKIN` is there: colours of the world, light, `lit()`, `hollow()`, `high()`. Put `kit.NOISE` in front to use noise |
+| `surface` | GLSL for the ground on the screen, instead of `SURF`. Everything declared in `SKIN` is there: colours of the world, light, `lit()`, `hollow()`, `high()`. Put `kit.NOISE` in front to use noise, and `kit.SLOPE` after it for `nd(p)`, noise that also returns its slope |
 | `build(places, rnd)` | Called for every new planet. Named and small places in one list; a place has `d` (direction), `size` (importance 0 to 1, only named ones), `reach`, `luck` (random 0 to 1), `name`. Set `top`, the height of its tip above the sea in planet radii: there the label points to |
+| `foot`, `front`, `orbit` | For places high above the ground. In `build`, set `foot` of a place to the height of its base: labels and links start there, and it is seen beyond the horizon. `front(cam)` returns the direction, as seen from low orbit, towards which the first place turns. `orbit: true` lets places travel only round the pole, so that a ring keeps its position |
 | `solid`, `glow`, `over` | Draw calls at three moments of a frame, see "One frame". Depth is written in `solid`, light is added in `glow`, `over` is the usual blending in front of the air. The state of blending and depth is already set; put it back if you change it |
 | `links` | How the links between places run and look: `width`, `beacon` (height of the light at an end), `path`, `ends` and `look`. It replaces parts of `ARC` in `arcs.js`, where the signatures are. Use `uRest` in your `path` and `look`, so that links stay in the background until somebody points at a place |
 
@@ -155,6 +156,7 @@ Good to know:
 - `uBump: 1` is the true slope. More exaggerates the light, not the shape.
 - In low orbit the sun stands on the horizon and what you see is lit by `uFill` from the upper left. `sun: [aside, rise]` in the world lifts the sun, which gives daylight.
 - `kit.copies(shape, sizes, rows, rowSizes)` makes one instanced draw call and deletes it with the planet. Things drawn in `solid` stand in front of the air: call `air()` from `kit.AIR` to give them some.
+- `kit.turned(d)` turns a direction from the space of the planet into that of the camera.
 - `kit.use(program)` sets camera, sun and all settings of the world. Set only what is your own.
 - Look at the hero view, the whole globe (scroll down) and 390x844, in colour and in grey.
 
@@ -253,7 +255,7 @@ One frame took 4 to 7 ms at 2880×1720 on an M5 Max, measured in December 2026 f
 | Shape of the asteroid, pits, towers and cranes, moored rocks | `forms/mine.js`, and `spots` of the world for its humps |
 | Fjords, mountains, houses, firs, lighthouse, reflections of the aurora | `forms/village.js` |
 | Camera, horizon, sun | `camera()` in `planet.js` |
-| Turning speed | `dt*.011` in `tick()`, twice |
+| Turning speed | `spin` of the world, or .011 radians per second in `tick()` |
 | Exposure | `uExp` at the end of `draw()` |
 | Flight time | `THERE` and `HOME` in `moon.js` |
 | Landing place and the view there | `B`, `lean`, `dip`, `low`, `end` in `camera()` in `moon.js` |

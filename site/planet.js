@@ -49,6 +49,13 @@ const mat3 TW=mat3(.00,.80,.60,-.80,.36,-.48,-.60,-.48,.64);
 float fbm(vec3 p,int o){float a=.5,s=0.,n=0.;for(int i=0;i<o;i++){s+=a*vn(p);n+=a;a*=.5;p=TW*p*2.03;}return s/n;}
 float ridge(vec3 p,int o){float a=.5,s=0.,n=0.,w=1.;for(int i=0;i<o;i++){float r=1.-abs(vn(p)*2.-1.);r*=r;s+=a*r*w;n+=a;w=clamp(r*1.6,0.,1.);a*=.5;p=TW*p*2.07;}return s/n;}
 `;
+// noise with its slope (xyz) and value (w), for bumps too fine to be baked
+const SLOPE = `
+vec4 nd(vec3 p){ivec3 i=ivec3(floor(p));vec3 f=fract(p),u=f*f*(3.-2.*f),e=6.*f*(1.-f);
+ float a=hash(i),b=hash(i+ivec3(1,0,0)),c=hash(i+ivec3(0,1,0)),g=hash(i+ivec3(1,1,0)),h=hash(i+ivec3(0,0,1)),j=hash(i+ivec3(1,0,1)),k=hash(i+ivec3(0,1,1)),l=hash(i+ivec3(1));
+ vec4 x=mix(vec4(a,c,h,k),vec4(b,g,j,l),u.x),dx=vec4(b,g,j,l)-vec4(a,c,h,k);vec2 y=mix(x.xz,x.yw,u.y),dy=x.yw-x.xz,xy=mix(dx.xz,dx.yw,u.y);
+ return vec4(mix(xy.x,xy.y,u.z)*e.x,mix(dy.x,dy.y,u.z)*e.y,(y.y-y.x)*e.z,mix(y.x,y.y,u.z));}
+`;
 const FSQ = HEAD + `out vec2 uv;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=p;gl_Position=vec4(p*2.-1.,0,1);}`;
 const FAR = FSQ.replace('0,1);}', '1,1);}'); // the same behind everything: only where nothing has been drawn
 const FACEDIR = `uniform int uFace;vec3 faceDir(vec2 q){return normalize(uFace==0?vec3(1,-q.y,-q.x):uFace==1?vec3(-1,-q.y,q.x):uFace==2?vec3(q.x,1,q.y):uFace==3?vec3(q.x,-1,-q.y):uFace==4?vec3(q.x,-q.y,1):vec3(-q.x,-q.y,-1));}`;
@@ -575,6 +582,14 @@ function copies(shape, sizes, rows, rowSizes) {
   litter.push(() => { gl.deleteVertexArray(vao); gl.deleteBuffer(b); if (Array.isArray(shape)) gl.deleteBuffer(a); }); return {vao, n: rows.length/sum(rowSizes)};
 }
 
+// for `arrange` of a form: push named places apart until `gap(p, q)` lies between them. The smaller one gives way, the first place never does.
+function apart(all, gap) {
+  const named = all.filter(p => p.name), sorted = named[0] ? [named[0], ...named.slice(1).sort((a, b) => b.size - a.size)] : [];
+  for (let round = 0; round < 14; round++) sorted.forEach((p, i) => sorted.slice(i + 1).forEach(q => {
+    const want = gap(p, q), far = Math.hypot(...p.d.map((x, k) => x - q.d[k])); if (far < want) q.d = norm(q.d.map((x, k) => x + (x - p.d[k])*(want/(far + .001) - 1)*.6));
+  }));
+}
+
 /* ---------- world ---------- */
 let texA, texB, texD, texP, near, cities = [], heights, M = [1,0,0,0,1,0,0,0,1], ready = false, baking = 0, fade = 0;
 const HN = 96, bakeFBO = gl.createFramebuffer(), seedVec = [0, 0, 0];
@@ -651,6 +666,7 @@ function populate() {
     const d = place(near1 ? () => near(near1, around) : ball, smallGap); if (d) cities.push({d, w: rnd() < .22 ? .55 + rnd()*.4 : .2 + rnd()*.28});
   }
   const luck = random(seed ^ 0x3c6ef372); for (const c of cities) { c.luck = luck(); c.reach = wide(c); c.top = c.foot = world.u.uLift || 0; }
+  form.sites?.arrange?.(cities, rnd);
   register(); if (form.ground) survey();
   // light density map
   if (texD) gl.deleteTexture(texD); texD = cubemap(256, false);
@@ -677,7 +693,7 @@ function start(s, w) {
   arcs?.reset(); wake();
 }
 let front = GOAL, horizon = .2; // where the first place faces in the opening view, and how high the edge of the planet is
-function compose() { stage.front = arcs?.front() || [.6, .69, .2]; horizon = stage.front[2]; camera(true); front = into(...stage.front); }
+function compose() { stage.front = arcs?.front() || [.6, .69, .2]; horizon = stage.front[2]; camera(true); front = form.front?.(cam) || into(...stage.front); }
 // Turn the planet so that its first place stands at `front`, and pick the turn around it with the best skyline in the open
 // part of the view, more of it on the horizon, linked places in sight, and some water.
 function opening() {
@@ -905,10 +921,14 @@ function into(x, y) { // the other way round: which direction is seen at this po
   const [tx, ty, sx, sy] = cam.lens, a = (x*2 - 1 - sx)*tx, b = (1 - y*2 - sy)*ty, v = norm([0,1,2].map(i => cam.F[i] + cam.R[i]*a + cam.U[i]*b));
   const k = dot(cam.eye, v), D = k*k - dot(cam.eye, cam.eye) + 1, t = -k - sqrt(max(D, 0)); return norm(cam.eye.map((e, i) => e + v[i]*t));
 }
+function hidden(p) { // beyond the horizon, or behind the camera; what floats high above the ground is seen further
+  const e = cam.eye[2]; if (dot([p[0], p[1], p[2] - e], cam.F) < .04) return true;
+  return p[2]*e < 1.03 && Math.hypot(p[0], p[1]) < (e - p[2])/sqrt(e*e - 1)*1.02;
+}
 function project(c, foot) {
   if (realm) return realm.project(c, foot);
   const p = app(M, c.d);
-  if (p[2] * cam.eye[2] < 1.03) return null; // beyond the horizon
+  if (hidden(p.map(x => x*(1 + c.foot)))) return null;
   const [x, y] = screen(p, foot ? 1.004 + c.foot : 1.006 + c.top); return [x*canvas.clientWidth, y*canvas.clientHeight];
 }
 function at(x, y, only) { // the place under a point: its whole skyline counts, not only the ground
@@ -923,7 +943,12 @@ function at(x, y, only) { // the place under a point: its whole skyline counts, 
 const facing = c => realm ? realm.facing(c) : dot(app(M, c.d), norm(cam.eye)); // 1 straight below the visitor, less than 0 on the far side
 function face(c, k) { // turn a share k of the way until the place faces the visitor, returns the angle that is left
   if (realm) return realm.face(c, k);
-  const goal = norm([0,1,2].map(i => mix(front[i], [0, .06, 1][i], cam.s))); let m = mul3(turnTo(app(M, c.d), goal), M);
+  const goal = norm([0,1,2].map(i => mix(front[i], [0, .06, 1][i], cam.s)));
+  if (form.orbit) { // places on a ring only travel round the pole, so that the ring keeps its position
+    const n = app(M, pole), flat = v => v.map((x, i) => x - n[i]*dot(v, n)), a = flat(app(M, c.d)), b = flat(goal), turn = Math.atan2(dot(cross(a, b), n), dot(a, b));
+    M = mul3(rot(n, turn*k), M); return Math.abs(turn)*(1 - k);
+  }
+  let m = mul3(turnTo(app(M, c.d), goal), M);
   if (pole) { // then turn around the place until rings and bands lie as they were designed
     const flat = v => norm(v.map((x, i) => x - goal[i]*dot(v, goal))), a = flat(app(m, pole)), b = flat([0,1,2].map(i => mix(world.pole[i], (world.tilt || world.pole)[i], cam.s)));
     m = mul3(rot(goal, Math.atan2(dot(cross(a, b), goal), dot(a, b))), m);
@@ -943,7 +968,7 @@ function tick(now) {
     raf = requestAnimationFrame(tick); return;
   }
   fade = min(1, fade + dt*.9);
-  if (running) { time += dt; if (!drag && !arcs?.held) M = pole ? mul3(M, rot(pole, dt*.011)) : mul3(rot(AXIS, dt*.011), M); }
+  if (running) { time += dt; if (!drag && !arcs?.held) { const k = dt*(world.spin ?? .011); M = pole ? mul3(M, rot(pole, k)) : mul3(rot(AXIS, k), M); } }
   if (!drag && (Math.abs(spin[0]) + Math.abs(spin[1]) > 1e-5)) { turn(spin[0], spin[1]); spin = [spin[0]*.94, spin[1]*.94]; }
   look = [mix(look[0], aim[0], .05), mix(look[1], aim[1], .05)];
   const flying = travel?.tick(now), busy = arcs?.step(dt) | realm?.step(dt, running && !drag && !arcs?.held, arcs?.shown, arcs?.why);
@@ -958,7 +983,7 @@ const turn = (x, y) => { if (realm) realm.turn(x, y); else M = mul3(rot([0, 1, 0
 /* ---------- input ---------- */
 let drag = null;
 // what forms/*.js get to work with
-const kit = {gl, canvas, small, calm, HEAD, NOISE, CAM, LIT, GROUND, AIR, program, buffer, copies, unit, use, cubes, random, heightAt, norm, dot, mix, FSQ, attrib, target, empty, order, cross, clamp, rot, mul3, app, back, get stage() { return stage; }, get world() { return world; }, get cam() { return cam; }, get size() { return [W, H]; }};
+const kit = {gl, canvas, small, calm, HEAD, NOISE, SLOPE, CAM, LIT, GROUND, AIR, program, buffer, copies, apart, unit, use, cubes, random, heightAt, norm, dot, mix, FSQ, attrib, target, empty, order, cross, clamp, rot, mul3, app, back, turned: d => app(M, d), get stage() { return stage; }, get world() { return world; }, get cam() { return cam; }, get size() { return [W, H]; }};
 // the flight to the moon and the Impressum there, see moon.js; null leaves the plain link
 const travel = window.MOON?.({gl, canvas, calm, small, HEAD, NOISE, FACEDIR, FSQ, CAM, program, cubemap, unit, use, mesh, empty, wake});
 // what the choice of a place needs to know, always as it is right now

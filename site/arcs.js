@@ -92,13 +92,14 @@ window.ARCS = kit => {
   }
   function light(place) { // fill the free slot; kinds: 0 uses, 1 used by, 2 beacon, 3 beacon of the place itself
     slots[current].on = false; current ^= 1;
-    const s = slots[current], data = s.data = [], a = place?.d; s.age = s.power = 0; s.on = !!place; if (!place) return;
+    const stand = p => p.d.map(x => x*(1 + (p.foot || 0) - (stage.world.u.uLift || 0))); // longer than 1 if the place floats above the ground
+    const s = slots[current], data = s.data = [], a = place?.d && stand(place); s.age = s.power = 0; s.on = !!place; if (!place) return;
     const ends = [...place.links.map(p => [p, 0]), ...place.linkedBy.map(p => [p, 1])].filter(([p]) => p.d); // never an arc to nowhere
     const best = new Set([...ends].sort(([p], [r]) => r.size - p.size).slice(0, 5)); // the strongest few stay visible while nobody asks
     ends.forEach((end, i) => {
       const [p, kind] = end, rank = best.has(end) ? .49 : 0;
       const spread = (i*.618034) % 1; // golden ratio: neighbours in the list get very different heights and phases
-      data.push(...a, kind + rank, ...p.d, current + .001 + spread*.998, ...p.d, 2 + rank, ...(p.tip || p.d), current + .25 + kind*.5);
+      const b = stand(p); data.push(...a, kind + rank, ...b, current + .001 + spread*.998, ...b, 2 + rank, ...(p.tip || b), current + .25 + kind*.5);
     });
     data.push(...a, 3.49, ...(place.tip || a), current + .5); s.crowd = min(max((ends.length - 12)/70, 0), 1);
     gl.bindBuffer(gl.ARRAY_BUFFER, lines); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([...slots[0].data, ...slots[1].data]), gl.DYNAMIC_DRAW);
