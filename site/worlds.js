@@ -22,8 +22,9 @@ const ramp = (...stops) => stops.flatMap(s => c(s)); // six stops, low ground (o
    moon         position from low orbit and from far away, radius, colour
    halo         band standing on the horizon: kind 0 loops of fire, 1 aurora, 2 electric shell; tall; pole and wide = the ring it closes to from afar; dim = darker behind the title
    beam         light through both poles: long, wide
-   caps         four colours the mushrooms glow in
+   caps, moons  colours of the mushrooms and of the moons in the ring
    spots        storms (aurora: the third is the mountain; desert: crater and canyon): [x, y, z as seen from low orbit, size]; eye = the first is a great storm that no city may cover
+   spin         how fast it turns, in radians per second, if not .011
    sun          turns the sun in low orbit: to the right, and up from the horizon, in radians
    skies        which phenomena may stand in its sky: [] none, left out = all
    u            shader settings, see the comments in world() below */
@@ -78,13 +79,15 @@ world({id: 'gas', name: 'Gas giant', shade: '18,10,6', accent: '#ffc58a', link: 
     uStar: [.5, .36, .22], uNebula: 1, uNeb: [...c('#0c0b10'), ...c('#3a332f'), ...c('#c09468')], uNebForm: [1.7, .56, 1, .3],
     uTau: [.03, .07, .14], uSc: [.16, .105, .06], uAir: [.03, .016, .007], uHr: .012,
     uWall: c('#8a7460'), uHaze: [.14, .08, .035], uRim: [.25, .15, .08], uRockC: c('#b08a68')}}),
-world({id: 'ringed', name: 'Ringed giant', shade: '16,11,6', accent: '#f5d98c', link: '#f5d98c', kind: 3, floats: true, skies: ['galaxy', 'nebula'], clouds: [0, 0], pole: [-.46, -.22, .86], tilt: [-.44, .78, .42],
-  ring: {r0: 1.32, r1: 2.25, rag: 0, k: .8, near: .22, stops: ['#6e5f4c', '#c9b48e', '#f3e3c0', '#a8937a']}, rocks: {n: 26, r0: 2.35, r1: 2.9, thick: .2, size: .026},
-  u: {...lamps('#ffe9b8', '#ffffff', '#ffd27a'), uLift: .014,
-    uForm: [1.25, .8, .45, 0], uBump: .77, uSunK: 1.15, uVeil: .15, uMode: [1, .1, 0, 0], uPal: ramp('#8f6a3c', '#bd9560', '#dbbd88', '#ecd8ae', '#f7ebcd', '#d9c49a'),
-    uFill: c('#ecd6b0', .6), uDusk: [1, .56, .2], uDay: [1, .95, .84],
-    uStar: [1, .9, .7], uNebula: 1, uNeb: [...c('#08080d'), ...c('#2c2723'), ...c('#8d7650')], uNebForm: [1.6, .6, 1, .1],
-    uTau: [.03, .06, .12], uSc: [.17, .13, .065], uAir: [.032, .022, .009], uHr: .012,
+world({id: 'ringed', name: 'Ringed giant', shade: '16,11,6', accent: '#f5d98c', link: '#f5d98c', kind: 3, form: 'moonlet', floats: true, spin: .004, skies: ['galaxy', 'nebula'], clouds: [0, 0], sun: [.12, .16],
+  pole: innerWidth > innerHeight ? [-.985, -.04, .11] : [-.98, -.1, .12], tilt: [-.44, .78, .42], // low orbit is just above the ring, which rises from the horizon and comes down in front of the planet
+  moons: [...c('#b8b0a4'), ...c('#86745f'), ...c('#cdbb94'), ...c('#5c5a60'), ...c('#d8dfe6'), ...c('#9a6a50')], // what the moons are made of
+  u: {...lamps('#ffe9b8', '#ffffff', '#ffd27a'),
+    uForm: [1.25, 1, .8, 0], uBump: .77, uSunK: 1.2, uVeil: .15, uMode: [1, .1, 0, 0], uPal: ramp('#5f3f22', '#946438', '#c09a64', '#dcc08e', '#ecdcb8', '#b89a6e'),
+    uIce: [...c('#6e5f4c'), ...c('#c9b48e'), ...c('#f3e3c0')], uShine: c('#e8b878', .5),
+    uFill: c('#c9c4c0', .5), uDusk: [1, .56, .2], uDay: [1, .95, .84],
+    uStar: [.6, .5, .36], uNebula: 1, uNeb: [...c('#08080d'), ...c('#2c2723'), ...c('#8d7650')], uNebForm: [1.6, .6, 1, .1],
+    uTau: [.03, .06, .12], uSc: [.075, .055, .03], uAir: [.016, .010, .004], uHr: .012,
     uWall: c('#9a8a6a'), uHaze: [.14, .1, .04], uRim: [.26, .2, .1], uRockC: c('#7a6c5c')}}),
 world({id: 'toxic', name: 'Toxic world', accent: '#c8f55a', link: '#c8f55a', kind: 6, form: 'mushroom', skies: [], clouds: [2, 1], land: [.012, .2], sun: [.1, .1],
   moon: {hero: [.78, 1.32, .42], globe: [.93, .92, .6], r: [.05, .08], colour: '#9fae6a'}, caps: [...c('#a6f03c'), ...c('#4cf0b4'), ...c('#f0c848'), ...c('#ff7a5a')], // light of the mushrooms
