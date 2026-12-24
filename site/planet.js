@@ -678,7 +678,7 @@ function start(s, w) {
   arcs?.reset(); wake();
 }
 let front = GOAL, horizon = .2; // where the first place faces in the opening view, and how high the edge of the planet is
-function compose() { stage.front = arcs?.front() || [.6, .69, .2]; horizon = stage.front[2]; camera(true); front = into(...stage.front); }
+function compose() { stage.front = arcs?.front() || [.6, .69, .2]; horizon = stage.front[2]; camera(true); front = form.front?.(cam) || into(...stage.front); }
 // Turn the planet so that its first place stands at `front`, and pick the turn around it with the best skyline in the open
 // part of the view, more of it on the horizon, linked places in sight, and some water.
 function opening() {
@@ -901,9 +901,13 @@ function into(x, y) { // the other way round: which direction is seen at this po
   const [tx, ty, sx, sy] = cam.lens, a = (x*2 - 1 - sx)*tx, b = (1 - y*2 - sy)*ty, v = norm([0,1,2].map(i => cam.F[i] + cam.R[i]*a + cam.U[i]*b));
   const k = dot(cam.eye, v), D = k*k - dot(cam.eye, cam.eye) + 1, t = -k - sqrt(max(D, 0)); return norm(cam.eye.map((e, i) => e + v[i]*t));
 }
+function hidden(p) { // beyond the horizon, or behind the camera; what floats high above the ground is seen further
+  const e = cam.eye[2]; if (dot([p[0], p[1], p[2] - e], cam.F) < .04) return true;
+  return p[2]*e < 1.03 && Math.hypot(p[0], p[1]) < (e - p[2])/sqrt(e*e - 1)*1.02;
+}
 function project(c, foot) {
   const p = app(M, c.d);
-  if (p[2] * cam.eye[2] < 1.03) return null; // beyond the horizon
+  if (hidden(p.map(x => x*(1 + c.foot)))) return null;
   const [x, y] = screen(p, foot ? 1.004 + c.foot : 1.006 + c.top); return [x*canvas.clientWidth, y*canvas.clientHeight];
 }
 function at(x, y, only) { // the place under a point: its whole skyline counts, not only the ground
@@ -917,7 +921,12 @@ function at(x, y, only) { // the place under a point: its whole skyline counts, 
 }
 const facing = c => dot(app(M, c.d), norm(cam.eye)); // 1 straight below the visitor, less than 0 on the far side
 function face(c, k) { // turn a share k of the way until the place faces the visitor, returns the angle that is left
-  const goal = norm([0,1,2].map(i => mix(front[i], [0, .06, 1][i], cam.s))); let m = mul3(turnTo(app(M, c.d), goal), M);
+  const goal = norm([0,1,2].map(i => mix(front[i], [0, .06, 1][i], cam.s)));
+  if (form.orbit) { // places on a ring only travel round the pole, so that the ring keeps its position
+    const n = app(M, pole), flat = v => v.map((x, i) => x - n[i]*dot(v, n)), a = flat(app(M, c.d)), b = flat(goal), turn = Math.atan2(dot(cross(a, b), n), dot(a, b));
+    M = mul3(rot(n, turn*k), M); return Math.abs(turn)*(1 - k);
+  }
+  let m = mul3(turnTo(app(M, c.d), goal), M);
   if (pole) { // then turn around the place until rings and bands lie as they were designed
     const flat = v => norm(v.map((x, i) => x - goal[i]*dot(v, goal))), a = flat(app(m, pole)), b = flat([0,1,2].map(i => mix(world.pole[i], (world.tilt || world.pole)[i], cam.s)));
     m = mul3(rot(goal, Math.atan2(dot(cross(a, b), goal), dot(a, b))), m);
