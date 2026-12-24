@@ -2,7 +2,7 @@
 // wall towers over them, and inside it goes down into the dark, where lightning flickers. The most used are great storms.
 (window.FORMS ||= {}).storm = kit => {
 'use strict';
-const {gl, small, HEAD, NOISE, SLOPE, CAM, LIT, program, copies, use, cubes, norm} = kit;
+const {gl, small, HEAD, NOISE, SLOPE, CAM, LIT, program, copies, apart, use, cubes} = kit;
 const WIDE = 2.3; // how far a storm stirs the bands around it, in radii of its wall
 const radius = p => p.name ? .026 + .012*(p.luck ?? .5) + .1*p.size**3 : .008 + .008*p.luck;
 
@@ -97,12 +97,7 @@ return {
     gl.bindVertexArray(puffs.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, puffs.n);
   },
   sites: {reach: p => radius(p)*WIDE, gap: p => .068 + .09*p.size**3, small: named => named + 70, smallGap: .035,
-    arrange(places) { // no small storm in the wall of a great one: the smaller of two gives way
-      const named = places.filter(p => p.name).sort((a, b) => b.size - a.size);
-      for (let round = 0; round < 12; round++) named.forEach((p, i) => named.slice(i + 1).forEach(q => {
-        const gap = (radius(p) + radius(q))*1.15, far = Math.hypot(...p.d.map((x, k) => x - q.d[k])); if (far < gap) q.d = norm(q.d.map((x, k) => x + (x - p.d[k])*(gap/(far + .001) - 1)*.6));
-      }));
-    }},
+    arrange: places => apart(places, (p, q) => (radius(p) + radius(q))*1.15)}, // no small storm in the wall of a great one
   ground, surface,
 };
 };

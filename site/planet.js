@@ -580,6 +580,14 @@ function copies(shape, sizes, rows, rowSizes) {
   litter.push(() => { gl.deleteVertexArray(vao); gl.deleteBuffer(b); if (Array.isArray(shape)) gl.deleteBuffer(a); }); return {vao, n: rows.length/sum(rowSizes)};
 }
 
+// for `arrange` of a form: push named places apart until `gap(p, q)` lies between them. The smaller one gives way, the first place never does.
+function apart(all, gap) {
+  const named = all.filter(p => p.name), sorted = named[0] ? [named[0], ...named.slice(1).sort((a, b) => b.size - a.size)] : [];
+  for (let round = 0; round < 14; round++) sorted.forEach((p, i) => sorted.slice(i + 1).forEach(q => {
+    const want = gap(p, q), far = Math.hypot(...p.d.map((x, k) => x - q.d[k])); if (far < want) q.d = norm(q.d.map((x, k) => x + (x - p.d[k])*(want/(far + .001) - 1)*.6));
+  }));
+}
+
 /* ---------- world ---------- */
 let texA, texB, texD, texP, near, cities = [], heights, M = [1,0,0,0,1,0,0,0,1], ready = false, baking = 0, fade = 0;
 const HN = 96, bakeFBO = gl.createFramebuffer(), seedVec = [0, 0, 0];
@@ -965,7 +973,7 @@ const turn = (x, y) => { M = mul3(rot([0, 1, 0], x), mul3(rot([1, 0, 0], y), M))
 /* ---------- input ---------- */
 let drag = null;
 // what forms/*.js get to work with
-const kit = {gl, small, calm, HEAD, NOISE, SLOPE, CAM, LIT, GROUND, AIR, program, buffer, copies, unit, use, cubes, random, heightAt, norm, dot, mix, get world() { return world; }, get cam() { return cam; }, get size() { return [W, H]; }};
+const kit = {gl, small, calm, HEAD, NOISE, SLOPE, CAM, LIT, GROUND, AIR, program, buffer, copies, apart, unit, use, cubes, random, heightAt, norm, dot, mix, get world() { return world; }, get cam() { return cam; }, get size() { return [W, H]; }};
 // the flight to the moon and the Impressum there, see moon.js; null leaves the plain link
 const travel = window.MOON?.({gl, canvas, calm, small, HEAD, NOISE, FACEDIR, FSQ, CAM, program, cubemap, unit, use, mesh, empty, wake});
 // what the choice of a place needs to know, always as it is right now
