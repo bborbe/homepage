@@ -74,6 +74,9 @@ h2{font-size:clamp(30px,3.6vw,54px);line-height:1.05;letter-spacing:-.025em}
 h3{font-size:20px;line-height:1.25;transition:color .2s}
 .rows p{margin:4px 0 0;color:var(--soft)}
 .rows a:hover h3{color:var(--lamp)}
+.rows .proof{margin:-4px 0 12px}
+.rows .proof a{display:inline-block;padding:8px 0;border:0;color:var(--ink);text-decoration:underline;text-decoration-color:rgba(160,205,240,.45);text-underline-offset:4px}
+.rows .proof a:hover{color:var(--lamp)}
 .ties{display:block;margin-top:5px;font-size:14px}
 .ties span+span{margin-left:10px}
 .all{margin:0;border-top:1px solid var(--line)}
