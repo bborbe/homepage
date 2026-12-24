@@ -4,6 +4,8 @@ The page is static HTML. Behind the text lies one `<canvas>`, and a few plain Ja
 
 ## The split: content here, planet there
 
+> **Not finished yet:** `content/cities.json`, `site/cities.js` and `site/page.js` are the target. Today the generated list is `site/repos.js`, and labels, groups and addresses are still in `planet.js`.
+
 The renderer draws a list of places. It does not know that a place is a repository, that there is such a thing as GitHub, or what a click should open.
 
 ```text

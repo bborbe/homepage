@@ -16,6 +16,8 @@ Instructions for coding agents working on homepage, the source of <https://benja
 
 ## Where things belong
 
+> **Not finished yet:** `content/cities.json`, `site/cities.js` and `site/page.js` are the target. Today the generated list is `site/repos.js`, and labels, groups and addresses are still in `planet.js`.
+
 | To change | Edit |
 |---|---|
 | Links, texts | `site/index.html` |
