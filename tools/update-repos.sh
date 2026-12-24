@@ -38,16 +38,19 @@ problems="$(jq -r '
 # ---------- fetch ----------
 if [ "${1:-}" != --offline ]; then
   owner="$(jq -r .owner "$choices")"; export tmp owner
-  mkdir "$tmp/mod"
+  mkdir "$tmp/mod" "$tmp/get"
   gh api --paginate "users/$owner/repos?per_page=100&type=owner" \
     | jq -sc 'add | map(select(.visibility == "public" and (.archived or .fork | not)))
         | sort_by(.name) | map([.name, (.language // "")])' > "$tmp/repos.json"
 
-  # a repository without go.mod answers 404 and simply has no connections
+  # a repository without go.mod answers 404 and simply has no connections; any other failure must not look like that
   jq -r '.[][0]' "$tmp/repos.json" | xargs -P 8 -I{} sh -c '
-    gh api -H "Accept: application/vnd.github.raw" "repos/$owner/$1/contents/go.mod" 2>/dev/null \
-      | grep -v -e "// indirect" -e "^module" -e "=>" \
-      | grep -oE "github\.com/$owner/[A-Za-z0-9_.-]+" | sed "s|.*/|$1 |" > "$tmp/mod/$1" || true' _ {}
+    if gh api -H "Accept: application/vnd.github.raw" "repos/$owner/$1/contents/go.mod" > "$tmp/get/$1" 2> "$tmp/get/$1.error"; then
+      grep -v -e "// indirect" -e "^module" -e "=>" "$tmp/get/$1" \
+        | grep -oE "github\.com/$owner/[A-Za-z0-9_.-]+" | sed "s|.*/|$1 |" > "$tmp/mod/$1" || true
+    elif ! grep -q "HTTP 404" "$tmp/get/$1.error"; then
+      echo "go.mod of $1: $(head -1 "$tmp/get/$1.error")" >&2; exit 1
+    fi' _ {} || { echo "GitHub did not answer for every repository, nothing was changed" >&2; exit 1; }
 
   cat "$tmp"/mod/* | sort -u | jq -Rn --slurpfile repos "$tmp/repos.json" '
     $repos[0] as $r
