@@ -170,6 +170,14 @@ def check_places():
             yield f"site/{file}: {place[0]} has a wrong connection in {links}"
 
 
+def check_addresses():
+    """No link has a second address inside, as when an address is put in the place of a name."""
+    for file in PAGES:
+        for _, attrs, line in Page(file).tags:
+            if attrs.get("href", "").startswith("http") and "://" in attrs["href"][8:]:
+                yield f"{name(file)}:{line}: broken address {attrs['href']}"
+
+
 def check_renderer_knows_no_content():
     # links and texts belong to index.html, repositories to content/cities.json
     for file in ("planet.js", "worlds.js", "moon.js", "arcs.js", *sorted(f"forms/{f.name}" for f in SITE.glob("forms/*.js"))):
