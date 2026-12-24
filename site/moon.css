@@ -1,16 +1,17 @@
-/* The Impressum, used by index.html (hidden until the flight arrives) and impressum.html (a page of its own) */
-#impressum{position:relative;z-index:2;color:#eef5fb;font:400 17px/1.55 Archivo,system-ui,sans-serif;min-height:100svh;padding:clamp(28px,5.4vh,60px) clamp(20px,4.4vw,72px);box-sizing:border-box;transition:opacity .5s;text-shadow:0 0 14px #020610,0 0 5px #020610;pointer-events:none}
+/* The Impressum, used by index.html (hidden until the flight arrives) and impressum.html (a page of its own). For var(--day,...) see the top of site.css */
+#impressum{position:relative;z-index:2;color:var(--ink);font:400 17px/1.55 Archivo,system-ui,sans-serif;min-height:100svh;padding:clamp(28px,5.4vh,60px) clamp(20px,4.4vw,72px);box-sizing:border-box;transition:opacity .5s;text-shadow:0 0 14px rgb(var(--glow)),0 0 5px rgb(var(--glow));pointer-events:none}
 #impressum[hidden]{display:none}
+:root:not(.away) aside+#impressum{background:var(--day,radial-gradient(ellipse 120vmax 60vmax at 62% calc(68vh + 60vmax),#c3c6c9 0 90%,#d6d8d9 99.8%,transparent 100%),linear-gradient(#b7d3e8,#eef0ec 70vh)) var(--night,none)} /* impressum.html before, or without, the flight */
 #impressum h1{font:640 clamp(42px,6.2vw,104px)/.98 "Archivo Wide",Archivo,system-ui,sans-serif;letter-spacing:-.035em;margin:0 0 0 -.05em}
 #impressum h1:focus{outline:none}
 #impressum p{margin:0;font-size:clamp(18px,1.7vw,22px)}
 #impressum h1+p{margin-top:1.3em}
-#impressum a{color:#8fd0ff;text-decoration:none;pointer-events:auto}
-#impressum a:hover{color:#ffb866}
-#impressum a:focus-visible{outline:2px solid #ffb866;outline-offset:4px;border-radius:3px}
+#impressum a{color:var(--day,#0a4376) var(--night,#8fd0ff);text-decoration:none;pointer-events:auto}
+#impressum a:hover{color:var(--day,#8f3f00) var(--night,#ffb866)}
+#impressum a:focus-visible{outline:2px solid var(--day,#8f3f00) var(--night,#ffb866);outline-offset:4px;border-radius:3px}
 #impressum .mail{display:inline-block;padding:10px 0;border-bottom:0}
-#impressum .back{display:inline-block;margin-top:26px;padding:12px 18px;font-size:16px;font-weight:600;line-height:1.2;color:#eef5fb;background:rgba(6,16,32,.72);border:1px solid rgba(160,205,240,.4);border-radius:6px;text-shadow:none}
-#impressum .back:hover{border-color:#ffb866}
+#impressum .back{display:inline-block;margin-top:26px;padding:12px 18px;font-size:16px;font-weight:600;line-height:1.2;color:var(--ink);background:var(--day,rgba(250,252,253,.8)) var(--night,rgba(6,16,32,.72));border:1px solid var(--day,rgba(16,42,68,.42)) var(--night,rgba(160,205,240,.4));border-radius:6px;text-shadow:none}
+#impressum .back:hover{border-color:var(--day,#8f3f00) var(--night,#ffb866)}
 
 /* Leaving the planet: fade the homepage out, then take it out of reach. It keeps its height, so the scroll position survives */
 body>main,body>footer{transition:opacity .5s,visibility 0s}

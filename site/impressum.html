@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#030710">
+<meta name="theme-color" content="#030710" media="(prefers-color-scheme:dark)">
+<meta name="theme-color" content="#dbe7f0" media="(prefers-color-scheme:light)">
+<script src="theme.js"></script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='g' cx='36%25' cy='34%25' r='72%25'%3E%3Cstop offset='0' stop-color='%233a78b8'/%3E%3Cstop offset='.6' stop-color='%23183a63'/%3E%3Cstop offset='1' stop-color='%2309121f'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='32' cy='32' r='29' fill='none' stroke='%235fbcff' stroke-opacity='.45' stroke-width='5'/%3E%3Ccircle cx='32' cy='32' r='25' fill='url(%23g)'/%3E%3Ccircle cx='32' cy='32' r='25' fill='none' stroke='%235fbcff' stroke-width='2.5'/%3E%3Ccircle cx='24' cy='26' r='2' fill='%23ffb866'/%3E%3Ccircle cx='38' cy='36' r='1.6' fill='%23ffb866'/%3E%3Ccircle cx='30' cy='42' r='1.3' fill='%23ffb866'/%3E%3C/svg%3E">
 <title>Imprint · Benjamin Borbe</title>
 <link rel="stylesheet" href="fonts.css">
@@ -12,6 +14,12 @@
 <link rel="stylesheet" href="site.css">
 </head>
 <body>
+<aside id="theme" aria-label="Appearance"><fieldset>
+  <legend>Appearance</legend>
+  <label><input type="radio" name="theme" value="system" autocomplete="off" checked><span>System</span></label>
+  <label><input type="radio" name="theme" value="light" autocomplete="off"><span>Light</span></label>
+  <label><input type="radio" name="theme" value="dark" autocomplete="off"><span>Dark</span></label>
+</fieldset></aside>
 <div id="impressum" role="main">
   <h1 tabindex="-1">Imprint</h1>
   <p>Benjamin Borbe</p>

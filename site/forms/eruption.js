@@ -22,7 +22,7 @@ vec3 ground(vec3 d,vec2 f){
 
 /* ---------- surface ---------- */
 // The bright cells boil: two shifted copies of the baked pattern fade into each other, each one moves on while it cannot be seen.
-const surface = NOISE + `
+const surface = NOISE + `uniform vec3 uPlate[3];
 vec3 nudge(float n){return normalize(vec3(sin(n*12.9),cos(n*7.3),sin(n*4.1+1.)));}
 float boil(vec3 D,float phase,out float show){float t=uT*.045+phase,n=floor(t),k=t-n;show=1.-abs(k*2.-1.);
  vec3 flow=vec3(sin(D.y*7.+n),sin(D.z*6.+n*2.),sin(D.x*8.+n*3.))*.012*(k-.5);return texture(tB,normalize(D+cross(D,nudge(n+phase*9.))*.05+flow)).b;}
@@ -33,6 +33,11 @@ void main(){vec3 D=normalize(d);vec4 a=texture(tA,D),b=texture(tB,D);
  float shape=dot(N,normalize(V+vec3(-.5,.7,.1)))-dot(N0,normalize(V+vec3(-.5,.7,.1)));hot+=shape*.38; // relief, as if lit from the upper left
  float spot=smoothstep(.0,.9,b.r);hot=mix(hot,hot*.28-.05,spot);
  hot+=.05*sin(uT*.35+b.a*14.);
+ if(uNoon>.5){ // engraved: one plate of colour, and one of lines that swell where it is darker and cross in the deepest shade
+  float tone=clamp(1.25-hot*1.15+spot*.5+pow(1.-NV,3.)*.55-shape*.5,0.,1.);vec3 X=normalize(vec3(.35,.9,.25)),Z=normalize(cross(X,vec3(0,.2,1)));
+  float ink=0.;for(int i=0;i<2;i++){float q=dot(D,i==0?X:Z)+hot*.006+(b.a-.5)*.004,w1=max(length(vec2(dFdx(q),dFdy(q))),1e-6),k=log2(1./(w1*5.5)),n=floor(k),m=k-n,cover=i==0?tone:tone*2.-1.1;
+   for(int j=0;j<2;j++){float f=exp2(n+float(j)),x=abs(fract(q*f)-.5)*2.,e=w1*f*2.;ink=max(ink,smoothstep(cover+e,cover-e,x+.12)*(j==0?1.-m:m));}}
+  o=vec4(mix(mix(uPlate[1],uPlate[2],smoothstep(.15,.6,hot)),uPlate[0],clamp(ink,0.,1.)*.92),1);return;}
  hot=min(hot*.92-.06,.86);vec3 c=ramp(hot)*uSelf*uGlowK*(.35+.85*hot);
  c*=mix(vec3(1),vec3(1.,.72,.5),spot*.6);
  c+=ramp(.55)*pow(1.-NV,4.)*.3; // the edge is seen through more of the glowing gas
@@ -48,11 +53,12 @@ vec3 at(float t){vec3 D=iA.xyz,x=normalize(cross(vec3(.02,1.,.01),D)),y=cross(D,
 void main(){t=aP.x;e=aP.y;k=iC;h=sin(t*3.14159);w=at(t);vec3 dir=at(min(t+.01,1.))-at(max(t-.01,0.));
  float far=length(uEye-w),wide=iC.x*(.55+.45*h);vec3 side=normalize(cross(dir,uEye-w))*max(wide,uPx*far);k.z*=clamp(wide/(uPx*far),.62,1.);
  gl_Position=uVP*vec4(w+side*e,1);}`;
-const STRAND_F = HEAD + NOISE + `in float t,e,h;flat in vec4 k;in vec3 w;out vec4 o;uniform float uT,uGlowK;uniform vec3 uHalo[3];
+const STRAND_F = HEAD + NOISE + `in float t,e,h;flat in vec4 k;in vec3 w;out vec4 o;uniform float uT,uGlowK,uNoon;uniform vec3 uHalo[3],uPlate[3];
 void main(){float run=t*(3.+k.y*3.)-uT*(.10+.08*k.y)*(k.y>.5?1.:-1.),n=vn(vec3(run*2.6,k.y*60.,e*.6))*.65+vn(vec3(run*8.,k.y*90.,e*1.4+4.))*.35;
  float core=exp(-e*e*9.),soft=exp(-e*e*2.4)*(1.-e*e),lump=smoothstep(.25,.8,n),b=k.z*(.12+.9*lump*lump)*smoothstep(0.,.05,t)*smoothstep(1.,.95,t);
  vec3 c=mix(uHalo[0],uHalo[1],soft)*soft*.22+mix(uHalo[1],uHalo[2],lump*(.4+.6*h))*core*.62;
- o=vec4(c*b*uGlowK,clamp((core*.7+soft*.45)*b*1.3,0.,.85));}`;
+ o=vec4(c*b*uGlowK,clamp((core*.7+soft*.45)*b*1.3,0.,.85));
+ if(uNoon>.5){float a=clamp((core*1.2+soft*.12)*b,0.,.95);o=vec4(mix(uPlate[0],uPlate[1],lump*.6)*a,a);}}`;
 
 const STEPS = small ? 24 : 40, ribbon = Array.from({length: (STEPS + 1)*2}, (_, i) => [(i >> 1)/STEPS, i % 2 ? 1 : -1]).flat();
 const strand = program(STRAND_V, STRAND_F); let strands;

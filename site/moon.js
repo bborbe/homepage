@@ -36,17 +36,17 @@ async function graft() {
   homeTitle = doc.title;
   document.body.prepend(...parts.map(e => document.adoptNode(e)));
   rest(true);
-  for (const {attributes: {src}} of doc.scripts) if (src && !src.value.includes('moon.js')) {
+  for (const {attributes: {src}} of doc.scripts) if (src && !/^(moon|theme)\.js$/.test(src.value)) {
     const s = document.createElement('script'); s.src = src.value; s.async = false; document.body.append(s);
   }
 }
 
 window.MOON = kit => {
-  const {gl, canvas, calm, small, HEAD, NOISE, FACEDIR, FSQ, CAM, program, cubemap, unit, use, mesh, empty, wake} = kit;
+  const {gl, canvas, calm, small, HEAD, NOISE, FACEDIR, FSQ, CAM, NOON, program, cubemap, unit, use, mesh, empty, wake} = kit;
   const text = $('impressum'), title = text?.querySelector('h1'), back = text?.querySelector('.back'), link = footerLink();
   if (!text || !link || local) return null;
   let P;
-  try { P = {bake: program(FSQ, BAKE(HEAD, NOISE, FACEDIR)), moon: program(MOONV(HEAD, CAM), MOONF(HEAD, NOISE, CAM))}; }
+  try { P = {bake: program(FSQ, BAKE(HEAD, NOISE, FACEDIR)), moon: program(MOONV(HEAD, CAM), MOONF(HEAD, NOISE, CAM, NOON))}; }
   catch (e) { console.error('Moon shaders failed, the Impressum stays a normal page.', e); return null; }
 
   /* ---------- flight ---------- */
@@ -205,7 +205,7 @@ void main(){vec3 d=faceDir(uv*2.-1.);float m=maria(d);
  g-=d*dot(g,d);o=vec4(normalize(d-g)*.5+.5,clamp(.5+h/(2.*TALL),0.,1.));}`;
 const MOONV = (HEAD, CAM) => HEAD + CAM + `layout(location=0) in vec3 aP;uniform samplerCube tH;uniform vec4 uBall;uniform mat3 uTurn;out vec3 d,w;
 void main(){vec3 n=normalize(aP);d=n;w=uBall.xyz+uTurn*n*uBall.w*(1.+.03*(textureLod(tH,n,1.).a*2.-1.));gl_Position=uVP*vec4(w,1);}`;
-const MOONF = (HEAD, NOISE, CAM) => HEAD + NOISE + CAM + CRATERS + `in vec3 d,w;out vec4 o;uniform samplerCube tH,tC;uniform vec4 uBall;uniform mat3 uTurn;
+const MOONF = (HEAD, NOISE, CAM, NOON) => HEAD + NOISE + CAM + NOON + CRATERS + `in vec3 d,w;out vec4 o;uniform samplerCube tH,tC;uniform vec4 uBall;uniform mat3 uTurn;
 void main(){vec3 D=normalize(d),S=uSun*uTurn,V=normalize(uEye-w)*uTurn;vec4 a=texture(tH,D);vec3 c=texture(tC,D).rgb;
  float px=length(fwidth(D)),f=330.;vec3 N=normalize(a.rgb*2.-1.),g=vec3(0);float grain=0.;
  for(int i=0;i<3;i++){float k=1.-smoothstep(.1,.35,px*f);if(k<=0.)break;g+=craters(D*f+uSeed,mix(.55,.3,c.g),.13).xyz*k;
@@ -218,6 +218,7 @@ void main(){vec3 D=normalize(d),S=uSun*uTurn,V=normalize(uEye-w)*uTurn;vec4 a=te
  float m0=max(dot(N,S),0.),m=max(dot(N,V),.05),alb=(c.r+c.b*.3)*(1.+grain*.25);
  vec3 col=alb*mix(vec3(1.,.97,.92),vec3(.93,.97,1.),c.g)*lit*(m0/(m0+m)*.8+m0*.7)*1.15;
  vec3 E=normalize(-w)*uTurn;col+=alb*vec3(.10,.17,.28)*(.09+max(dot(N,E),0.)*.35);
+ if(uNoon>.5)col+=alb*heaven(normalize(w-uEye))*mix(.5,.22,smoothstep(.35,.05,distance(uEye,uBall.xyz)-uBall.w)); // by day the sky lights its dark side
  o=vec4(col,1);}`;
 
 if (direct && !local && !$('planet')) graft().catch(e => console.warn('No flight, the Impressum stays a normal page.', e));

@@ -9,7 +9,7 @@ Instructions for coding agents working on homepage, the source of <https://benja
 | `make run` | Serve `site/` on <http://127.0.0.1:8000> with the headers of the real server. `PORT=8001` for another port |
 | `make test` | `make check` and `make browser`. Must be green before every commit; CI runs the same |
 | `make check` | Checks without a browser, about a second (`tools/check.py`) |
-| `make browser` | Playwright test, under a minute on a GPU (`tools/browser_test.py`). `ONLY="phone flight"` runs some checks, `SOFTWARE=1` does without the GPU like CI and takes minutes |
+| `make browser` | Playwright test, about three minutes on a GPU (`tools/browser_test.py`). `ONLY="phone flight"` runs some checks, `SOFTWARE=1` does without the GPU like CI and takes minutes |
 | `make shots` | Take `docs/screenshot.jpg` and `site/og.jpg` again. Run it when the look has changed, and commit both |
 | `make cities` | Apply `content/cities.json` to the last fetched list, without network |
 | `make repos` | Fetch the repositories from GitHub and rebuild the list of cities. Needs `gh` (logged in) and `jq` |
@@ -22,6 +22,8 @@ Instructions for coding agents working on homepage, the source of <https://benja
 | Links, texts | `site/index.html` |
 | First city, tour, groups, repositories to leave out | `content/cities.json`, then `make cities` (no network) |
 | Colours and settings of a kind of world | `site/worlds.js` |
+| Light and dark: the choice, colours of the page | `site/theme.js`, the top of `site/site.css` |
+| The same world by day | `light` in `site/worlds.js`, see "Light and dark" in `docs/architecture.md` |
 | What stands on a world and shapes its ground: towers, islands, eruptions | `site/forms/`, see "Adding a world or a form" in `docs/architecture.md` |
 | Renderer, camera, input | `site/planet.js`, see the table in `docs/architecture.md` |
 | Moon, flight, routing of `/impressum` | `site/moon.js` |
@@ -39,7 +41,7 @@ Instructions for coding agents working on homepage, the source of <https://benja
 - **The page works without the planet.** Every text and link is HTML. JavaScript and WebGL only add to it.
 - **The Impressum text is in two files,** `site/index.html` and `site/impressum.html`. Change both.
 - **Do not renumber the worlds.** The order in `worlds.js` decides which kind a `?seed=` shows, so a new entry changes old links.
-- **Look at visual changes** at 1440x860 and 390x844 before calling them done. The tests notice a black canvas, not an ugly one.
+- **Look at visual changes** at 1440x860 and 390x844, light and dark, before calling them done. The tests notice a black canvas, not an ugly one.
 - **A new check must be able to fail:** break the page on purpose and see it red once.
 
 `docs/dod.md` is the checklist for a finished change.

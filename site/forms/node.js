@@ -47,7 +47,7 @@ void main(){vec3 v=w-uEye,U=normalize(up),N=normalize(n);float far=length(v);v/=
  vec3 P=w*uM,g=uPal[3]*(.7+.6*vn(P*160.)),H=normalize(normalize(MOON)-v),c=g*(sunTint(mu)*uSunK*max(dot(N,uSun),0.)+uFill*(.12+1.1*ml))+uFill*(pow(max(dot(N,H),0.),30.)*.6+pow(1.-max(dot(N,-v),0.),4.)*.4);
  float band=flat1*(smoothstep(.10,.02,q.x)*.9+smoothstep(.04,.0,abs(q.x-.82))*.35),below=max(-up1,0.);
  c+=((uGlow[0]*.6+uGlow[1]*.9+uGlow[2]*.35)*(inner*.75+band*.5)+uGlow[1]*g*below*2.5+uGlow[1]*.05*(1.-q.x)*flat1)*(.85+.15*sin(uT*1.4+q.w*300.))*uGlowK;
- vec4 a=air(v,far,6);o=vec4(c*a.a+a.rgb,1);}`;
+ vec4 a=air(v,far,6);o=vec4(mix(c*a.a+a.rgb,heaven(v),faded()),1);}`;
 
 /* ---------- beams ---------- */
 const BEAM_V = HEAD + CAM + `layout(location=0) in vec2 aP;layout(location=1) in vec4 iA;layout(location=2) in vec4 iB;out vec2 q;out float k,luck; // place, height; radius, strength, luck, height it starts at
