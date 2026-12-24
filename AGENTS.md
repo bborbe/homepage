@@ -9,7 +9,7 @@ Instructions for coding agents working on homepage, the source of <https://benja
 | `make run` | Serve `site/` on <http://127.0.0.1:8000> with the headers of the real server. `PORT=8001` for another port |
 | `make test` | `make check` and `make browser`. Must be green before every commit; CI runs the same |
 | `make check` | Checks without a browser, about a second (`tools/check.py`) |
-| `make browser` | Playwright test, under a minute on a GPU (`tools/browser_test.py`). `ONLY="phone flight"` runs some checks, `SOFTWARE=1` does without the GPU like CI and takes minutes |
+| `make browser` | Playwright test, about three minutes on a GPU (`tools/browser_test.py`). `ONLY="phone flight"` runs some checks, `SOFTWARE=1` does without the GPU like CI and takes minutes |
 | `make shots` | Take `docs/screenshot.jpg` and `site/og.jpg` again. Run it when the look has changed, and commit both |
 | `make cities` | Apply `content/cities.json` to the last fetched list, without network |
 | `make repos` | Fetch the repositories from GitHub and rebuild the list of cities. Needs `gh` (logged in) and `jq` |

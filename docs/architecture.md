@@ -126,13 +126,19 @@ What is different by day, in shaders with `uNoon` = 1:
 - **Shade** is lit by the whole sky (`uSkylight`), lamps are off, and there is no bloom.
 - **Towers** get stone, dark panes and real shadows: `city.js` draws the same boxes once more, laid flat on the ground away from the sun. A stencil makes every part of the ground dark only once.
 - **Links** are drawn in ink instead of light, in the colours of the label.
-- **The galaxy** has no day. Its light theme is a star atlas (`uAtlas`): `CLOUD` collects pigment instead of light, and `exp(-ink)` is what the paper keeps. Suns get engraved rays, stars are dots of ink, and the sky shows its grid.
+- **Halos** become veils of colour, or an aurora would add light to a sky that is already bright.
+- **The name stays free.** What floats high above the ground dissolves before it gets behind it (`faded()` in `NOON`). A moon in the ring that would touch the name or the theme switch is left out (`away()` in `moonlet.js`).
 
-Earth, ocean and galaxy have settings of their own (`light`). The other worlds share the daylight of `look.light` so far.
+Two worlds have no day, so they are printed on paper instead (`uAtlas`):
+
+- **The galaxy** (1) is a page of a star atlas. `CLOUD` collects pigment instead of light, and `exp(-ink)` is what the paper keeps. Suns get engraved rays, stars are dots of ink, and the sky shows its grid.
+- **The star** (2) is an engraving in two colours (`uPlate`). Lines run round the ball, swell where it is darker and cross in the spots. How many there are depends on the size of a pixel, so they stay equally fine near and far.
+
+Every world has its own `light` in `worlds.js`: sun, sky, haze, colours of text and links. Give two worlds clearly different skies, the test compares them.
 
 ## Things in the sky
 
-A black hole, a wormhole, a nebula, a galaxy, a cosmic jet or dust clouds can stand behind a planet. They are the list `SKIES` in `worlds.js`. A world names the ones it accepts in `skies`: `[]` means none, nothing written means all. Seed 1862 never has one; `?sky=NAME` forces one, `?sky=none` removes it.
+A black hole, a wormhole, a nebula, a galaxy, a cosmic jet or dust clouds can stand behind a planet. They are the list `SKIES` in `worlds.js`. A world names the ones it accepts in `skies`: `[]` means none, nothing written means all. Seed 1862 never has one; `?sky=NAME` forces one, `?sky=none` removes it. Those with `light: false` are left out in the light theme.
 
 `SKYBAKE` paints the phenomenon once into a square texture and `PHENF` draws that as one rectangle at infinity. The light around the black hole is really ray-marched, but only while painting. Discs seem to stream because two shifted copies fade into each other; galaxy and wormhole simply turn.
 
@@ -330,6 +336,6 @@ A black canvas throws no error. The test therefore copies the planet to 48×30 p
 
 GitHub's runners have no GPU, so the CPU draws there and a frame takes about a second. For that case the worlds are drawn small and without animation, and the animated flight runs with drawing switched off. The moon itself is still drawn there once, after the cut that `prefers-reduced-motion` gets.
 
-axe-core cannot judge text on top of a planet. `readable()` does: it makes the text invisible, takes a picture, and compares the colour of the text with every single pixel behind it. It runs in the light theme, for the worlds that have one of their own. The dark theme is not measured: single stars behind the title are brighter than 4.5:1 allows.
+axe-core cannot judge text on top of a planet. `readable()` does: it makes the text invisible, takes a picture, and compares the colour of the text with every single pixel behind it. It runs in the light theme on every world, without a GPU only on Earth, the storm world and the star. The dark theme is not measured: single stars behind the title are brighter than 4.5:1 allows.
 
 Not covered by the automatic test: Safari, Firefox, real phones, frame rates, the text on the labels, and the contrast in the dark theme.

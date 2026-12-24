@@ -23,7 +23,7 @@ import serve
 from browser import launch, planet, until
 
 WORLDS = "earth ice lava gas ringed toxic desert storm ocean shattered sun asteroid aurora energy galaxy".split()
-DAYLIT = "earth ocean galaxy".split()  # the worlds that have a light theme of their own so far
+DAYLIT = "earth storm sun".split()  # without a GPU only these are measured in the light theme: the first one everybody sees, the darkest, the busiest
 DESKTOP, PHONE = (1440, 860), (390, 844)
 AXE = Path(importlib.util.find_spec("axe_playwright_python").origin).with_name("axe.min.js")
 
@@ -68,6 +68,7 @@ HIDE_TEXT = """() => {
   document.getElementById('caption')?.style.setProperty('--lead', '0px'); // the line from the label to its place is no background
   return texts.map(({e, ...rest}) => { e.style.setProperty('color', 'transparent', 'important'); e.style.setProperty('transition', 'none', 'important'); return rest; });
 }"""
+SHOW_TEXT = "() => document.querySelectorAll('[style*=transparent]').forEach(e => { e.style.removeProperty('color'); e.style.removeProperty('transition'); })"
 LOWEST_CONTRAST = """async ([picture, texts]) => {
   const image = new Image(); image.src = 'data:image/png;base64,' + picture; await image.decode();
   const c = Object.assign(document.createElement('canvas'), {width: image.width, height: image.height}).getContext('2d', {willReadFrequently: true}); c.drawImage(image, 0, 0);
@@ -222,8 +223,8 @@ class Test:
         texts = page.evaluate(HIDE_TEXT)
         page.wait_for_timeout(100)
         worst = page.evaluate(LOWEST_CONTRAST, [base64.b64encode(page.screenshot()).decode(), texts])
+        page.evaluate(SHOW_TEXT)
         self.expect(len(texts) > 3 and worst["ratio"] >= 4.5, f"{where}: contrast {worst['ratio']:.2f}, {worst}")
-        return worst
 
     def fits(self, page, size):
         """No text or control sticks out at the sides, and the name is on the first screen."""
@@ -383,22 +384,32 @@ class Test:
         self.expect(difference(before, self.picture(page, unlike=by_day)) < .02, "the dark planet is not back")
 
     def check_light_worlds(self):
-        """By day, too, text is readable on every world, in low orbit, beside the whole globe and on the moon."""
-        for world in DAYLIT:
+        """By day, too, no two worlds look alike, and text is readable on each: in low orbit, beside the whole globe, on the moon."""
+        pictures = {}
+        for world in DAYLIT if self.software else WORLDS:
             for size in [(960, 600)] if self.software else [DESKTOP, PHONE]:
-                for screens in (0,) if self.software else (0, .35, .7, 1.05, 2.2):
-                    page = self.open(f"/?type={world}", size, motion=False, color_scheme="light")
-                    planet(page, self.patience)
-                    page.evaluate("screens => scrollTo(0, innerHeight * screens)", screens)
-                    self.picture(page)
-                    if not screens:
-                        self.accessible(page)
-                    self.readable(page, f"{world} {size[0]}x{size[1]}, {screens} screens down")
-                    page.context.close()
-                page = self.open(f"/impressum?type={world}", size, motion=False, color_scheme="light")
+                where = f"{world} {size[0]}x{size[1]}"
+                page = self.open(f"/?type={world}", size, motion=False, color_scheme="light")
                 planet(page, self.patience)
+                shown = page.evaluate(STATE)["world"]
+                self.expect(shown == world, f"{where}: the page shows {shown}")
+                picture = self.picture(page)
+                if size != PHONE:
+                    for other in pictures:
+                        self.expect(difference(picture, pictures[other]) > 5, f"by day {world} looks like {other}")
+                    pictures[world] = picture
+                if world == WORLDS[0]:
+                    self.accessible(page)
+                self.readable(page, where)
+                for screens in () if self.software else (1.05,) if size == PHONE else (.35, 1.05):
+                    page.evaluate("screens => scrollTo(0, innerHeight * screens)", screens)
+                    page.wait_for_timeout(200)
+                    self.readable(page, f"{where}, {screens} screens down")
+                page.evaluate("document.querySelector('footer a').click()")
+                self.on_moon(page, where)
                 self.moon(page)
-                self.readable(page, f"{world} {size[0]}x{size[1]}, Impressum")
+                page.wait_for_timeout(600)  # the text fades in
+                self.readable(page, f"{where}, Impressum")
                 page.context.close()
 
     def check_flight(self):

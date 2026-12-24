@@ -12,7 +12,7 @@ A planet you can turn, drawn by the browser from a single number. The cities, is
 - **Places.** Every named place is one of my public repositories, and what it looks like depends on the world: a city on the Earthlike one, an island in the ocean, a crystal in the ice, a mushroom in the toxic swamp, a moon in the ring of a giant. The more it is used the larger it is. Drag to turn the planet, click a place to open its repository.
 - **Lines of light** show which repositories use each other. They come from the `go.mod` files, none is invented.
 - **15 kinds of world**, each with its own ground and its own kind of place, and one that is no planet at all: a galaxy. "New planet" picks another one. `?seed=4711` always shows the same planet, `?type=lava` a certain kind.
-- **Light and dark.** Not an inverted page: by day the sun stands high, the lamps are off and the towers cast shadows. The galaxy, where it is never day, becomes a page of a star atlas. System, Light or Dark at the top right.
+- **Light and dark.** Not an inverted page: by day the sun stands high, the lamps are off and the towers cast shadows. Every world has a sky of its own. The galaxy, where it is never day, becomes a page of a star atlas, and the star an engraving. System, Light or Dark at the top right.
 - **A moon** with the imprint (the legal notice German sites need) on it. The link in the footer flies there.
 
 Without WebGL or JavaScript it is a normal page with the same texts and links.
