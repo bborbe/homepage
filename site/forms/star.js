@@ -2,16 +2,16 @@
 // 1. places: the arms are a formula, and related places get sites next to each other in them
 // 2. camera: low over the disc, the whole disc from above, and gently closer to a place that is selected
 // 3. draw: a cloud of light and dust, marched in a smaller picture; star points; bodies as spheres computed per pixel
-// planet.js calls window.SCENES.galaxy(kit) when this world is first shown, and asks the returned object instead of
-// its own sphere: where is a place on the screen, how does a drag turn the world, which way does a link take.
+// It is the form "star", see docs/architecture.md, but one with a camera() of its own. planet.js then asks this object instead of
+// its sphere: where is a place on the screen, how does a drag turn the world, which way does a link take.
 // Coordinates: the disc lies in the plane y = 0 around the origin, RADIUS wide. M turns it into the space of the camera.
 (() => {
 'use strict';
 const RADIUS = 2.4, WIND = 3.3, EDGE = 1.12; // WIND: how tightly the arms are wound; EDGE: half width of the map in radii
 
-window.SCENES = {...window.SCENES, galaxy: kit => {
-  const {gl, canvas, calm, small, HEAD, NOISE, FSQ, CAM, program, buffer, attrib, unit, use, target, empty, stage, order, random} = kit;
-  const {dot, norm, cross, mix, clamp, ease, rot, mul3, app, back} = kit.maths, {sin, cos, sqrt, max, min, abs, floor, log, tan, PI} = Math;
+(window.FORMS ||= {}).star = kit => {
+  const {gl, canvas, calm, small, HEAD, NOISE, FSQ, CAM, program, buffer, attrib, unit, use, target, empty, stage, order, random, dot, norm, cross, mix, clamp, rot, mul3, app, back} = kit;
+  const {sin, cos, sqrt, max, min, abs, floor, log, tan, PI} = Math;
   const add = (a, b, k = 1) => [a[0] + b[0]*k, a[1] + b[1]*k, a[2] + b[2]*k];
   const P = {
     map: program(FSQ, MAP(HEAD, NOISE)), grain: program(FSQ, GRAIN(HEAD, NOISE)), cloud: program(FSQ, CLOUD(HEAD)), lay: program(FSQ, LAY(HEAD)),
@@ -173,14 +173,14 @@ window.SCENES = {...window.SCENES, galaxy: kit => {
     const x = q[0]*canvas.clientWidth, y = q[1]*canvas.clientHeight, r = c.r/q[2]/cam.lens[1]*.5*canvas.clientHeight; return foot ? [x, y, r] : [x, y - r];
   };
   return {
-    camera, step, prepare, draw, project, bridge: BRIDGE,
+    camera, step, prepare, draw, project, links: LINKS,
     get still() { return M; }, // the stars in the background turn with the galaxy
     start(seed) { turned = lift = 0; drift = [0, 0, 0]; speed = [0, 0, 0]; goal = [0, 0, 0]; wanted = null; bake(seed); settle(seed); circles(); first = (order[0]?.d) || null; if (first) turned = Math.atan2(first[2], first[0]); },
     turn(x, y) { turned += x; lift = clamp(lift + y, -.9, 1.2); },
     facing(c) { const q = see(c.d, cam.eye); return q && q[0] > .02 && q[0] < .98 && q[1] > .02 && q[1] < .98 ? 1 : -1; },
     face(c, k) { wanted = c; goal = approach(c, 1, true); if (k === 1) { drift = [...goal]; return 0; } return Math.hypot(...add(goal, drift, -1)); },
   };
-}};
+};
 
 /* ---------- shaders ---------- */
 const SHAPE = `const float RADIUS=${RADIUS.toFixed(2)},WIND=${WIND.toFixed(2)},EDGE=${EDGE.toFixed(2)};
@@ -297,10 +297,12 @@ void main(){vec3 v=normalize(w-uEye),oc=uEye-ball.xyz,near=oc-v*dot(oc,v);float 
    if(front)c=vec4(col*al,al)+c*(1.-al);else c+=vec4(col*al,al)*(1.-c.a);}}
  if(c.a<.02)discard;c.rgb*=look.w;o=c;}`;
 
-// How links run here, for arcs.js: bridges that rise a little over the disc, and rings around the bodies they reach
-const BRIDGE = `
-#define RINGS
-vec3 path(float t){vec3 a=iA.xyz,b=iB.xyz;
- if(kind>1.5){vec3 c=uM*a,z=normalize(uEye-c),x=normalize(cross(vec3(0,1,0),z));float r=distance(a,b)*(kind>2.5?1.42:1.3)+.0035*distance(uEye,c);return c+z*r*.5+(x*cos(6.2832*t)+cross(z,x)*sin(6.2832*t))*r;}
- vec3 k=b-a,d=mix(a,b,t);float l=length(k),up=4.*t*(1.-t);d.y+=up*l*(.04+.09*ph);d+=normalize(vec3(k.z,0,-k.x)+1e-5)*up*l*(ph-.5)*.16;return uM*d;}`;
+// How links run here, see ARC in arcs.js: bridges that rise a little over the disc, lower while nobody asks, and rings around the bodies
+const LINKS = {
+  day: 0, ring: 1,
+  path: `vec3 route(vec3 a,vec3 b,float t,float th,float ph){vec3 k=b-a;float l=length(k),up=4.*t*(1.-t)*mix(1.,.6,uRest);
+ return mix(a,b,t)+vec3(0,up*l*(.04+.09*ph),0)+normalize(vec3(k.z,0,-k.x)+1e-5)*up*l*(ph-.5)*.16;}`,
+  ends: `vec3 ends(vec3 a,vec3 b,float t,bool own){vec3 c=uM*a,z=normalize(uEye-c),x=normalize(cross(vec3(0,1,0),z));
+ float r=distance(a,b)*(own?1.42:1.3)+.0035*distance(uEye,c);return c+z*r*.5+(x*cos(6.2832*t)+cross(z,x)*sin(6.2832*t))*r;}`,
+};
 })();

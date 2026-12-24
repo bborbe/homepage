@@ -172,12 +172,25 @@ def check_places():
 
 def check_renderer_knows_no_content():
     # links and texts belong to index.html, repositories to content/cities.json
-    for file in ("planet.js", "worlds.js", "moon.js", "arcs.js", "galaxy.js"):
+    for file in ("planet.js", "worlds.js", "moon.js", "arcs.js", *sorted(f"forms/{f.name}" for f in SITE.glob("forms/*.js"))):
         if not (SITE / file).exists():
+            yield f"site/{file} is missing"
             continue
         for number, line in enumerate((SITE / file).read_text("utf-8").splitlines(), 1):
             for word in re.findall(r"github|bborbe", line, re.I):
                 yield f"site/{file}:{number}: mentions {word}"
+
+
+def check_forms():
+    """Every form a world names has a file, and index.html loads every file before planet.js."""
+    files = {file.stem for file in SITE.glob("forms/*.js")}
+    named = set(re.findall(r"\bform: '(\w+)'", (SITE / "worlds.js").read_text("utf-8")))
+    scripts = [attrs.get("src", "") for tag, attrs, _ in Page(SITE / "index.html").tags if tag == "script"]
+    for form in sorted(named - files):
+        yield f"site/worlds.js: there is no site/forms/{form}.js"
+    for form in sorted(files):
+        if f"forms/{form}.js" not in scripts[:scripts.index("planet.js")]:
+            yield f"site/index.html does not load forms/{form}.js before planet.js"
 
 
 def check_security_txt():

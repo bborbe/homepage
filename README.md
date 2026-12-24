@@ -2,16 +2,16 @@
 
 My homepage: <https://benjamin-borbe.de>
 
-A planet you can turn, drawn by the browser from a single number. The cities on it are my GitHub repositories.
+A planet you can turn, drawn by the browser from a single number. The cities, islands or eruptions on it are my GitHub repositories.
 
 ![The homepage: a planet at night with lit cities, a blue rim of atmosphere and the name Benjamin Borbe](docs/screenshot.jpg)
 
 ## What you see
 
 - **A planet** with mountains, oceans, clouds, city lights and a sunrise. There are no textures or 3D models in this repository, everything is computed when the page opens.
-- **Cities.** Every named city is one of my public repositories. Drag to turn the planet, click a city to open its repository.
-- **Arcs of light** show which repositories use each other. They come from the `go.mod` files, none is invented.
-- **15 kinds of world**, from ice to lava to a gas giant with rings, and a whole galaxy in which every repository is a star or a planet. "New planet" picks another one. `?seed=4711` always shows the same planet, `?type=lava` a certain kind.
+- **Places.** Every named place is one of my public repositories, and what it looks like depends on the world: a city on the Earthlike one, an island in the ocean, an eruption on a star, a star or planet of its own in the galaxy. The more it is used the larger it is. Drag to turn the planet, click a place to open its repository.
+- **Lines of light** show which repositories use each other. They come from the `go.mod` files, none is invented.
+- **15 kinds of world**, from ice to lava to a gas giant with rings, and one that is no planet: a galaxy. "New planet" picks another one. `?seed=4711` always shows the same planet, `?type=lava` a certain kind.
 - **A moon** with the Impressum (the legal notice German sites need) on it. The link in the footer flies there.
 
 Without WebGL or JavaScript it is a normal page with the same texts and links.
@@ -60,9 +60,9 @@ The test uses the GPU if there is one. In GitHub Actions there is none, so the C
 | `site/index.html`, `impressum.html`, `404.html` | The pages |
 | `site/planet.js` | World generation, renderer, input |
 | `site/worlds.js` | The kinds of world, as data |
+| `site/forms/` | What places are on a world and how they shape its ground, one file each |
 | `site/moon.js` | The moon, the flight, the address of the Impressum |
-| `site/arcs.js` | The arcs of light between cities, the tour and the label |
-| `site/galaxy.js` | The one world that is no planet |
+| `site/arcs.js` | The lines of light between places, the tour and the label |
 | `site/page.js` | Connects the page with the planet: wording, addresses, project lists |
 | `site/cities.js` | Generated: the places the planet shows and their links |
 | `content/` | What goes into `site/cities.js`, not served |

@@ -22,15 +22,16 @@ Instructions for coding agents working on homepage, the source of <https://benja
 | Links, texts | `site/index.html` |
 | First city, tour, groups, repositories to leave out | `content/cities.json`, then `make cities` (no network) |
 | Colours and settings of a kind of world | `site/worlds.js` |
+| What stands on a world and shapes its ground: towers, islands, eruptions | `site/forms/`, see "Adding a world or a form" in `docs/architecture.md` |
 | Renderer, camera, input | `site/planet.js`, see the table in `docs/architecture.md` |
 | Moon, flight, routing of `/impressum` | `site/moon.js` |
 | Wording of the label, where a city leads | `site/page.js` |
 | Connections, tour, place of the label | `site/arcs.js` |
-| The galaxy: arms, bodies, its camera | `site/galaxy.js` |
+| The galaxy: arms, bodies, its camera | `site/forms/star.js` |
 
 ## Rules
 
-- **Content and rendering stay separate.** `planet.js`, `galaxy.js`, `arcs.js`, `worlds.js` and `moon.js` draw places and do not know what they stand for. `make check` fails if they mention GitHub or its account name.
+- **Content and rendering stay separate.** `planet.js`, `arcs.js`, `worlds.js`, `moon.js` and `forms/` draw places and do not know what they stand for. `make check` fails if they mention GitHub or its account name.
 - **Never edit generated files:** `site/cities.js` and the marked project list in `site/index.html` come from `make repos` or `make cities`.
 - **Static.** No framework, no bundler, no build step. Playwright and axe-core are for the tests and never part of the page.
 - **Nothing from other hosts:** no CDN, web font, analytics or cookie.

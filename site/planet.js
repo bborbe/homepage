@@ -9,7 +9,7 @@
 //   PLANET.ask(name, how)   show a place for as long as somebody points at it elsewhere, ask(null) ends it
 //   PLANET.keep(name, how)  select a place until something else is selected; how: 'always' or 'hidden', see aim() in arcs.js
 //   PLANET.seed             number of the planet in view
-//   document events         planet:new {thing, home}: another world, what a place and the world are called there
+//   document events         planet:new {home}: another world, and what to call it if it is no planet
 //                           planet:show {name, by}, planet:keep {name}, planet:visit {name, event}
 (() => {
 'use strict';
@@ -19,7 +19,7 @@ if (!gl) return;
 const HDR = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const small = Math.min(innerWidth, innerHeight) < 600;
-const FACE = small ? 768 : 1536, GRID = small ? 80 : 160, SEA = .5, RELIEF = .045;
+const FACE = small ? 768 : 1536, GRID = small ? 80 : 160, SEA = .5;
 const query = new URLSearchParams(location.search);
 let seed = /^\d{1,9}$/.test(query.get('seed')) && +query.get('seed') || 1862; // anything else in the address is ignored
 const WORLDS = window.WORLDS; // worlds.js: palettes and settings per kind of world
@@ -27,15 +27,15 @@ let world = WORLDS.find(w => w.id === query.get('type')) || WORLDS.of(seed);
 const DATA = window.CITIES || {}, places = (DATA.places || []).map(([name, note, group]) => ({name, group, links: [], linkedBy: []}));
 (DATA.places || []).forEach((row, i) => { for (const k of row[3] || []) if (places[k] && k !== i) { places[i].links.push(places[k]); places[k].linkedBy.push(places[i]); } });
 const called = name => places.find(p => p.name === name), first = called(DATA.first) || [...places].sort((a, b) => b.linkedBy.length - a.linkedBy.length)[0], tour = (DATA.tour || []).map(called).filter(Boolean);
-let realm = null; const scenes = {}; // a world that is no planet draws itself and says where its places are, see galaxy.js
 const SKIES = window.SKIES; // worlds.js: things far away in the sky
 let sky = null, wish = query.get('sky');
 
 /* ---------- shaders ---------- */
 const HEAD = `#version 300 es
-precision highp float; precision highp int; precision highp samplerCube; precision highp sampler2D;
+precision highp float; precision highp int; precision highp samplerCube; precision highp sampler2D; precision highp usamplerCube;
 #define SEA ${SEA}
-#define RELIEF ${RELIEF}
+uniform float uRelief;
+#define RELIEF uRelief
 `;
 const NOISE = `
 uniform vec3 uSeed;
@@ -50,6 +50,7 @@ float fbm(vec3 p,int o){float a=.5,s=0.,n=0.;for(int i=0;i<o;i++){s+=a*vn(p);n+=
 float ridge(vec3 p,int o){float a=.5,s=0.,n=0.,w=1.;for(int i=0;i<o;i++){float r=1.-abs(vn(p)*2.-1.);r*=r;s+=a*r*w;n+=a;w=clamp(r*1.6,0.,1.);a*=.5;p=TW*p*2.07;}return s/n;}
 `;
 const FSQ = HEAD + `out vec2 uv;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=p;gl_Position=vec4(p*2.-1.,0,1);}`;
+const FAR = FSQ.replace('0,1);}', '1,1);}'); // the same behind everything: only where nothing has been drawn
 const FACEDIR = `uniform int uFace;vec3 faceDir(vec2 q){return normalize(uFace==0?vec3(1,-q.y,-q.x):uFace==1?vec3(-1,-q.y,q.x):uFace==2?vec3(q.x,1,q.y):uFace==3?vec3(q.x,-1,-q.y):uFace==4?vec3(q.x,-q.y,1):vec3(-q.x,-q.y,-1));}`;
 
 const BAKE = HEAD + NOISE + FACEDIR + `
@@ -67,7 +68,7 @@ float streets(vec3 p){ivec3 c=ivec3(floor(p));vec3 f=fract(p);float a=9.,b=9.;
 void main(){vec3 d=faceDir(uv*2.-1.);
  vec3 t=normalize(abs(d.y)<.9?cross(vec3(0,1,0),d):cross(vec3(1,0,0),d)),b=cross(d,t);
  float e=.0016,h=height(d),hx=height(normalize(d+t*e)),hy=height(normalize(d+b*e));
- float s=max(h,SEA);vec3 n=normalize(d-(t*(max(hx,SEA)-s)+b*(max(hy,SEA)-s))/e*RELIEF*1.7);
+ float s=max(h,SEA);vec3 n=normalize(d-(t*(max(hx,SEA)-s)+b*(max(hy,SEA)-s))/e*RELIEF*1.1);
  A=vec4(n*.5+.5,h);
  vec3 w=d*2.3+uSeed.yzx;vec3 q=vec3(fbm(w,4),fbm(w+5.2,4),fbm(w+9.7,4));
  vec3 y=vec3(d.x,d.y*1.9,d.z);
@@ -75,14 +76,37 @@ void main(){vec3 d=faceDir(uv*2.-1.);
  float st=max(1.-smoothstep(.015,.075,streets(d*95.)),.65*(1.-smoothstep(.03,.12,streets(d*230.))));
  B=vec4(st,smoothstep(.3,.72,cl),fbm(d*3.1+uSeed.zxy+40.,5),fbm(d*24.,4));
 }`;
-const DENS = HEAD + FACEDIR + `in vec2 uv;out vec4 o;uniform sampler2D uCity;uniform int uN;
-void main(){vec3 d=faceDir(uv*2.-1.);float s=0.;for(int i=0;i<uN;i++){vec4 c=texelFetch(uCity,ivec2(i,0),0);vec3 k=d-c.xyz;float r=dot(k,k),w=c.w;s+=w*exp(-r/(w*w*.0011+.00012))+.055*w*exp(-r/(w*w*.011+.001));}o=vec4(1.-exp(-s*.8));}`;
+const DENS = HEAD + FACEDIR + `in vec2 uv;out vec4 o;uniform sampler2D tPlaces;uniform int uN;
+void main(){vec3 d=faceDir(uv*2.-1.);float s=0.;for(int i=0;i<uN;i++){vec3 k=d-texelFetch(tPlaces,ivec2(i,0),0).xyz;float r=dot(k,k),w=texelFetch(tPlaces,ivec2(i,1),0).a;s+=w*exp(-r/(w*w*.0011+.00012))+.055*w*exp(-r/(w*w*.011+.001));}o=vec4(1.-exp(-s*.8));}`;
 
+// For every small patch of the ground the places that can reach it, nearest first: baked once, so that no shader has to ask all of them
+const NEAR = HEAD + FACEDIR + `in vec2 uv;layout(location=0) out uvec4 A;layout(location=1) out uvec4 B;uniform sampler2D tPlaces;uniform int uN;
+void main(){vec3 d=faceDir(uv*2.-1.);uint id[8]=uint[8](65535u,65535u,65535u,65535u,65535u,65535u,65535u,65535u);float far[8]=float[8](9.,9.,9.,9.,9.,9.,9.,9.);
+ for(int i=0;i<uN;i++){vec4 c=texelFetch(tPlaces,ivec2(i,0),0);float k=distance(d,c.xyz)-c.w;if(k>.03||k>=far[7])continue;
+  uint n=uint(i);for(int j=0;j<8;j++)if(k<far[j]){float f=far[j];uint m=id[j];far[j]=k;id[j]=n;k=f;n=m;}}
+ A=uvec4(id[0],id[1],id[2],id[3]);B=uvec4(id[4],id[5],id[6],id[7]);}`;
+// what a form's own ground can ask for: for(int i=0;i<8;i++){Place p;if(!place(d,i,p))break; ...}
+const PLACES = `uniform sampler2D tPlaces;uniform usamplerCube tNearA,tNearB;
+struct Place{vec3 d;float reach,size,luck;bool named;}; // direction, radius of its ground, importance 0 to 1, a random number, has a name
+bool place(vec3 d,int i,out Place p){uint n=(i<4?texture(tNearA,d):texture(tNearB,d))[i&3];if(n==65535u)return false;
+ vec4 a=texelFetch(tPlaces,ivec2(int(n),0),0),b=texelFetch(tPlaces,ivec2(int(n),1),0);p=Place(a.xyz,a.w,b.x,b.y,b.z>.5);return true;}
+`;
 const CAM = `uniform vec3 uEye,uSun;uniform mat3 uM;uniform mat4 uVP;`;
 const LIT = `
 uniform vec3 uDusk,uDay;
 vec3 sunTint(float mu){return mix(uDusk,uDay,smoothstep(-.02,.32,mu))*smoothstep(-.07,.16,mu);}
 const vec3 MOON=vec3(-.42,.52,.74);
+`;
+// What the ground does to light. D is a direction from the centre, L points to the light, both in the space of the planet
+const GROUND = `uniform samplerCube tA;
+float high(vec3 D,float lod){return RELIEF*(max(textureLod(tA,D,lod).a,SEA)-SEA);} // height above the sea in planet radii
+float grain(){return fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));}
+// walk towards the light: 0 = something high stands in the way, 1 = the light arrives
+// (the round ground itself does not count, or evening would begin with a hard edge)
+float lit(vec3 D,float h,vec3 L){L=normalize(L+D*max(.045-dot(D,L),0.));vec3 p=D*(1.+h+.001);float s=1.,t=.003*(.9+.25*grain());
+ for(int i=0;i<14;i++){vec3 q=p+L*t;float r=length(q);if(r>1.+RELIEF*.5)break;s=min(s,.5+(r-1.-high(q,.8+float(i)*.25))/t*18.);if(s<=0.)return 0.;t*=1.38;}
+ return smoothstep(0.,1.,s);}
+float hollow(vec3 D,float h){return smoothstep(-.012,.006,h-high(D,4.5))*.5+smoothstep(-.03,.012,h-high(D,6.))*.5;} // darker in valleys
 `;
 const SKYF = HEAD + NOISE + CAM + `in vec2 uv;out vec4 o;uniform vec3 uR,uU,uF,uStar;uniform vec4 uLens;uniform samplerCube tN;uniform float uNebula,uSkyK,uFlare;uniform mat3 uTurn;
 void main(){vec2 q=uv*2.-1.;vec3 v=normalize(uF+uR*(q.x-uLens.z)*uLens.x+uU*(q.y-uLens.w)*uLens.y);
@@ -98,9 +122,15 @@ void main(){vec2 q=uv*2.-1.;vec3 v=normalize(uF+uR*(q.x-uLens.z)*uLens.x+uU*(q.y
  c+=uStar*(smoothstep(.99988,.99994,m)*22.+pow(m,2600.)*.9+pow(m,220.)*.05);
  o=vec4(c*uSkyK,1);}`;
 
-const PLV = HEAD + CAM + `layout(location=0) in vec3 aP;uniform samplerCube tA;uniform float uShell;out vec3 d,w;
-void main(){d=normalize(aP);float r=uShell>0.?uShell:1.+RELIEF*(max(textureLod(tA,d,1.).a,SEA)-SEA);w=uM*d*r;gl_Position=uVP*vec4(w,1);}`;
-const PLF = HEAD + CAM + LIT + `in vec3 d,w;out vec4 o;uniform samplerCube tA,tB,tD;uniform mat3 uCl;
+const PLV = HEAD + CAM + `layout(location=0) in vec3 aP;uniform float uShell;out vec3 d,w;
+void main(){d=normalize(aP);w=uM*d*uShell;gl_Position=uVP*vec4(w,1);}`;
+// the ground is made of square tiles, see tiles(): iT is face, column, row, tiles along one edge
+const TILEV = HEAD + CAM + `layout(location=0) in vec2 aP;layout(location=1) in vec4 iT;uniform samplerCube tA;uniform float uLod;out vec3 d,w;invariant gl_Position;
+float edge(float x){return abs(x)==1.?x:tan(x*.78539816);}
+void main(){float a=edge((iT.y+aP.x)/iT.w*2.-1.),b=edge((iT.z+aP.y)/iT.w*2.-1.);int f=int(iT.x);
+ d=normalize(f==0?vec3(1,-b,-a):f==1?vec3(-1,-b,a):f==2?vec3(a,1,b):f==3?vec3(a,-1,-b):f==4?vec3(a,-b,1):vec3(-a,-b,-1));
+ w=uM*d*(1.+RELIEF*(max(textureLod(tA,d,uLod).a,SEA)-SEA));gl_Position=uVP*vec4(w,1);}`;
+const PLF = HEAD + CAM + LIT + GROUND + `in vec3 d,w;out vec4 o;uniform samplerCube tB,tD;uniform mat3 uCl;
 float h1(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
 void main(){vec3 D=normalize(d);vec4 a=texture(tA,D),b=texture(tB,D);float den=texture(tD,D).r;
  vec3 N0=normalize(uM*D),N=normalize(uM*normalize(a.rgb*2.-1.)),V=normalize(uEye-w);
@@ -114,10 +144,12 @@ void main(){vec3 D=normalize(d);vec4 a=texture(tA,D),b=texture(tB,D);float den=t
  float wave=1.-land;N=normalize(mix(N,N0,wave*.9));
  vec3 alb=mix(sea,g,land),sun=sunTint(mu)*2.7;
  float cs=texture(tB,uCl*normalize(D+transpose(uM)*uSun*.02)).g;
- vec3 c=alb*sun*max(dot(N,uSun),0.)*(1.-.62*smoothstep(.3,.8,cs));
+ vec3 S=uSun*uM;float up=high(D,0.),day=mu>-.1?lit(D,up,S):1.,dim=mix(1.,.45+.55*hollow(D,up),land);
+ vec3 c=alb*sun*max(dot(N,uSun),0.)*(1.-.62*smoothstep(.3,.8,cs))*day;
  vec3 H=normalize(uSun+V);c+=wave*sun*(pow(max(dot(N,H),0.),140.)*.9+pow(max(dot(N,H),0.),18.)*.05);
  float ml=max(dot(N,normalize(MOON)),0.);
- c+=(alb+.012)*vec3(.13,.29,.5)*(.07+.5*ml*ml)*mix(1.,.45,wave);
+ if(land>0.&&mu<.3)ml*=mix(1.,lit(D,up,normalize(MOON)*uM),land);
+ c+=(alb+.012)*vec3(.13,.29,.5)*(.07*dim+.5*ml*ml)*mix(1.,.45,wave);
  c+=wave*vec3(.05,.12,.22)*pow(max(dot(N0,normalize(normalize(MOON)+V)),0.),40.)*.16;
  float night=1.-smoothstep(-.12,.12,mu),px=length(fwidth(D))*300.;
  vec3 q=D*300.;vec3 iq=floor(q),fq=fract(q)-.5;float sp=step(.72,h1(iq+7.))*exp(-dot(fq,fq)*22.)*(1.-smoothstep(.35,1.1,px));
@@ -136,44 +168,12 @@ void main(){vec3 D=normalize(d),N=normalize(uM*D);float c=texture(tB,uCl*D).g,f=
  col+=uCloudLamp*den*(1.-uK)*.16*(1.-smoothstep(-.12,.1,mu));
  o=vec4(col,al*uCloud.y*smoothstep(.02,.3,V));}`;
 
-const TWV = HEAD + CAM + `layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in vec4 iP;layout(location=3) in vec4 iS;
-uniform samplerCube tA;uniform float uLift;out vec3 n,w,l,sz;out float id;
-void main(){vec3 D=normalize(iP.xyz);float slab=iS.z<0.?mix(1.,.4,smoothstep(1.5,3.,length(uEye))):1.; /* platforms shrink from afar */ vec3 t=normalize(cross(vec3(.02,1,.01),D)),b=cross(D,t);float s=sin(iS.w),c=cos(iS.w);vec3 T=t*c+b*s,B=b*c-t*s;
- float r=1.+uLift+RELIEF*(max(textureLod(tA,D,1.).a,SEA)-SEA);
- vec3 p=D*(r-.002)+(T*aP.x*iS.x+B*aP.z*iS.y)*slab+D*aP.y*(iS.z+.002);
- n=uM*(T*aN.x+B*aN.z+D*aN.y);w=uM*p;l=vec3(abs(aN.x)>.5?aP.z*iS.y:aP.x*iS.x,aP.y*iS.z,aN.y);sz=iS.xyz;id=iP.w;gl_Position=uVP*vec4(w,1);}`;
-const TWF = HEAD + CAM + LIT + `in vec3 n,w,l,sz;in float id;out vec4 o;uniform float uOver;uniform vec3 uWall,uWin,uWin2,uBase,uHaze,uRim;
-float h1(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
-void main(){vec3 N=normalize(n),U=normalize(w),V=normalize(uEye-w);float mu=dot(U,uSun);
- vec3 al=uWall;vec3 c=al*sunTint(mu)*3.*max(dot(N,uSun),0.);
- float ml=max(dot(N,normalize(MOON)),0.);c+=al*vec3(.3,.55,1.)*(.12+.75*ml);
- float rim=pow(1.-max(dot(N,V),0.),3.);c+=uRim*rim*.35*smoothstep(-.5,.05,mu);
- float night=1.-smoothstep(-.1,.14,mu);
- if(l.z<.5){vec2 g=vec2(l.x/.00115,l.y/.00135);vec2 i=floor(g),f=fract(g);vec2 fw=fwidth(g);float aa=clamp(1.25-1.1*max(fw.x,fw.y),0.,1.);
-  float on=step(.58,h1(i+id*91.7));float box=smoothstep(.12,.25,f.x)*smoothstep(.88,.75,f.x)*smoothstep(.15,.3,f.y)*smoothstep(.85,.7,f.y);
-  float win=mix(.07,on*box,aa);if(uOver>.5)win*=.75;
-  c+=win*mix(uWin,uWin2,step(.8,h1(vec2(id,i.y))))*1.15*(night*.95+.05);
-  c+=uBase*exp(-l.y/.0035)*.5*night;}
- float a=1.;if(uOver>.5){float f=1.-max(dot(U,V),0.);a=max(smoothstep(1.016,1.032,length(w)),smoothstep(.62,.86,f));c=mix(c,uHaze,.42*smoothstep(.45,1.,f));}
- o=vec4(c,a);}`;
-
-const RDV = HEAD + CAM + `layout(location=0) in vec2 aP;layout(location=1) in vec4 iA;layout(location=2) in vec4 iB;uniform samplerCube tA;uniform vec2 uRes;uniform float uW,uLift;
-out float t,e,len,ph;out vec3 w;
-vec3 at(float t){vec3 a=iA.xyz,b=iB.xyz;vec3 s=normalize(cross(a,b));vec3 d=normalize(mix(a,b,t)+s*sin(t*3.1416)*iB.w*.12+s*sin(t*12.6)*iB.w*.015);
- return uM*d*(1.0012+uLift+RELIEF*(max(textureLod(tA,d,1.).a,SEA)-SEA));}
-void main(){t=aP.x;e=aP.y;ph=iA.w;len=length(iA.xyz-iB.xyz);w=at(t);vec4 p=uVP*vec4(w,1),q=uVP*vec4(at(t+.02),1);
- vec2 k=normalize((q.xy/q.w-p.xy/p.w)*uRes+1e-5);p.xy+=vec2(-k.y,k.x)/uRes*2.*e*uW*p.w;p.z-=.0006*p.w;gl_Position=p;}`;
-const RDF = HEAD + CAM + `in float t,e,len,ph;in vec3 w;out vec4 o;uniform float uT;uniform vec3 uRoad,uPulse;
-void main(){vec3 U=normalize(w);float night=1.-smoothstep(-.1,.1,dot(U,uSun)),face=smoothstep(.0,.25,dot(U,normalize(uEye-w)));
- float x=exp(-e*e*5.);float s=fract(t*len*9.-uT*.11*(ph>.5?1.:-1.)+ph*7.);float pulse=exp(-pow((s-.5)*len*9.*3.2,2.)*2.2/(len*len*12.+.2));
- o=vec4((uRoad+uPulse*pulse*1.5)*x*night*face,0);}`;
-
-const ATF = HEAD + CAM + `in vec2 uv;out vec4 o;uniform vec3 uR,uU,uF;uniform vec4 uLens;
-const float RA=1.13;uniform float uHr,uMie,uVeil;uniform vec3 uTau,uSc,uAir;
-void main(){vec2 q=uv*2.-1.;vec3 v=normalize(uF+uR*(q.x-uLens.z)*uLens.x+uU*(q.y-uLens.w)*uLens.y);
- float b=dot(uEye,v),cc=dot(uEye,uEye),D=b*b-cc+RA*RA;if(D<0.){o=vec4(0,0,0,1);return;}
- D=sqrt(D);float t0=max(-b-D,0.),t1=-b+D,G=b*b-cc+1.;if(G>0.&&b<0.)t1=min(t1,-b-sqrt(G));
- const int N=18;float ds=(t1-t0)/float(N);vec3 sum=vec3(0),mie=vec3(0),glow=vec3(0);float od=0.;
+// The air between the eye and something `reach` away in direction v: light it adds, and how much of the light behind it stays (alpha)
+const AIR = `const float RA=1.13;uniform float uHr,uMie,uVeil;uniform vec3 uTau,uSc,uAir;
+vec4 air(vec3 v,float reach,int N){
+ float b=dot(uEye,v),cc=dot(uEye,uEye),D=b*b-cc+RA*RA;if(D<0.)return vec4(0,0,0,1);
+ D=sqrt(D);float t0=max(-b-D,0.),t1=min(-b+D,reach),G=b*b-cc+1.;if(G>0.&&b<0.)t1=min(t1,-b-sqrt(G));if(t1<=t0)return vec4(0,0,0,1);
+ float ds=(t1-t0)/float(N);vec3 sum=vec3(0),mie=vec3(0),glow=vec3(0);float od=0.;
  float j=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));
  for(int i=0;i<N;i++){vec3 p=uEye+v*(t0+(float(i)+j)*ds);float r=length(p),mu=dot(p,uSun)/r,rho=exp(-max(r-1.,0.)/uHr);
   float sh=mu>0.?1.:smoothstep(.985,1.03,length(p-uSun*dot(p,uSun)));
@@ -182,7 +182,12 @@ void main(){vec2 q=uv*2.-1.;vec3 v=normalize(uF+uR*(q.x-uLens.z)*uLens.x+uU*(q.y
  float m=dot(v,uSun);sum*=uSc/uHr*ds*.75*(1.+m*m)*.62;
  float g=.8;mie*=ds/uHr*uMie*(1.-g*g)/pow(1.+g*g-2.*g*m,1.5);
  glow*=ds/uHr*uAir;float veil=G>0.&&b<0.?mix(1.,uVeil,smoothstep(0.,.45,sqrt(G))):1.;
- o=vec4((sum+mie+glow)*veil,exp(-od*.075));}`;
+ return vec4((sum+mie+glow)*veil,exp(-od*.075));}
+`;
+// first over the sky, then over the ground, where it ends at the mountains
+const ATF = HEAD + CAM + AIR + `in vec2 uv;out vec4 o;uniform vec3 uR,uU,uF;uniform vec4 uLens;
+void main(){vec2 q=uv*2.-1.;o=air(normalize(uF+uR*(q.x-uLens.z)*uLens.x+uU*(q.y-uLens.w)*uLens.y),99.,18);}`;
+const HAZEF = HEAD + CAM + AIR + `in vec3 d,w;out vec4 o;void main(){vec3 v=w-uEye;float l=length(v);o=air(v/l,l,18);}`;
 
 const DOWN = HEAD + `in vec2 uv;out vec4 o;uniform sampler2D t;uniform vec2 px;uniform float uFirst;
 void main(){vec3 c=vec3(0);for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec3 s=texture(t,uv+vec2(x,y)*px*1.2).rgb;if(uFirst>.5){s=min(s,vec3(12));float l=max(s.r,max(s.g,s.b));s*=smoothstep(.25,1.1,l);}c+=s*(x==0?2.:1.)*(y==0?2.:1.);}o=vec4(c/16.,1);}`;
@@ -194,8 +199,9 @@ void main(){vec3 c=texture(t,uv).rgb+texture(b,uv).rgb*uBloom;c*=uFade*uExp;c=(c
 
 /* ---------- shaders for every world but Earth, compiled when first needed ---------- */
 const STREETS = BAKE.slice(BAKE.indexOf('float streets'), BAKE.indexOf('void main'));
-const FORM = kind => HEAD + `#define uKind ${kind}
-` + NOISE + FACEDIR + STREETS + `
+// `ground` is the GLSL of a form that shapes the ground itself, see docs/architecture.md
+const FORM = (kind, ground) => HEAD + `#define uKind ${kind}
+` + NOISE + FACEDIR + STREETS + PLACES + `
 in vec2 uv;layout(location=0) out vec4 A;layout(location=1) out vec4 B;
 uniform vec4 uForm,uSpot[3];uniform vec3 uCloudForm;uniform vec4 uCracks;uniform float uBump,uTexel,uCyclone,uStreak,uPeak;
 vec3 warp(vec3 p,int o){return vec3(fbm(p,o),fbm(p+5.2,o),fbm(p.zxy+9.7,o))-.5;}
@@ -261,15 +267,18 @@ vec2 field(vec3 d){
 #elif uKind==5
  vec3 w=warp(d*2.6+uSeed,6),v=warp(d*9.+w*2.+uSeed.yzx,5),q=d+w*.3+v*.07;
  float b=.02+(fbm(q*2.3+uSeed.zxy,6)-.5)*1.1+pow(ridge(q*6.5+uSeed,7),1.4)*.8+ridge(q*21.+v*2.+uSeed.yzx,5)*.28;return vec2(SEA+b*.05,clamp(b,0.,1.));
+#elif uKind==6
+ return vec2(SEA,0); // smooth: everything comes from the form
 #else
  vec3 w=warp(d*2.2+uSeed,6),v=warp(d*11.+uSeed.yzx,4),q=d+w*.16+v*.03;float a=facets(q*uForm.x+uSeed),b=facets(q*8.7+uSeed.zxy),c=facets(q*21.+uSeed.yxz),r=ridge(d*2.3+w*.6+uSeed.yzx,8),l=fbm(d*2.1+w*.5+uSeed.zxy,6);
  vec4 n=net(q*2.4+uSeed.zyx,.5);float cv=n.y*(1.-smoothstep(.0,.02,n.x/2.4+(b-.1)*.012));
  return vec2(SEA+max(0.,.02+(l-.5)*.42+r*.3+a*.15+b*.1+c*.045-cv*.1),clamp(cv,0.,1.));
 #endif
 }
+` + (ground || 'vec3 ground(vec3 d,vec2 f){return vec3(f,-1);}') + `
 void main(){vec3 d=faceDir(uv*2.-1.);
  vec3 t=normalize(abs(d.y)<.9?cross(vec3(0,1,0),d):cross(vec3(1,0,0),d)),b=cross(d,t);
- float e=.0016,H[3];vec2 f;for(int i=2;i>=0;i--){f=field(normalize(d+(i==1?t:i==2?b:vec3(0))*e));H[i]=f.x;}float h=H[0],hx=H[1],hy=H[2],s=max(h,SEA);
+ float e=.0016,H[3];vec3 f;for(int i=2;i>=0;i--){vec3 p=normalize(d+(i==1?t:i==2?b:vec3(0))*e);f=ground(p,field(p));H[i]=f.x;}float h=H[0],hx=H[1],hy=H[2],s=max(h,SEA);
  vec3 n=normalize(d-(t*(max(hx,SEA)-s)+b*(max(hy,SEA)-s))/e*RELIEF*uBump);A=vec4(n*.5+.5,h);
  vec3 dd=uKind==3?d:swirl(d,uForm.w),w=dd*2.3+uSeed.yzx,q=vec3(fbm(w,4),fbm(w+5.2,4),fbm(w+9.7,4)),y=vec3(dd.x,dd.y*uCloudForm.y,dd.z);
  float cl=uKind==3?0.:fbm(y*uCloudForm.x+q*uCloudForm.z+uSeed,8)*.72+ridge(y*7.+q*3.,5)*.28;
@@ -278,13 +287,14 @@ void main(){vec3 d=faceDir(uv*2.-1.);
   vec2 h=vec2(cos(an*.5),sin(an*.5))*2.2;float fray=fbm(vec3(h*vec2(1.6),R*9.)+q*2.5+float(i)*9.,6);
   cl=mix(cl,.3+.36*smoothstep(-.1,.95,cos(an))+(fray-.5)*.75-.5*exp(-R*R*45.),uCyclone*exp(-pow(R*.72,4.)));}
  float st=uKind==3?0.:max(1.-smoothstep(.015,.075,streets(d*95.)),.65*(1.-smoothstep(.03,.12,streets(d*230.))));
- B=vec4(st,smoothstep(.3,.72,cl),f.y,uKind==3?fbm(vec3(d.x*9.,d.y*60.,d.z*9.)+q*4.,5):fbm(d*24.,6));}`;
+ B=vec4(f.z<0.?st:f.z,smoothstep(.3,.72,cl),f.y,uKind==3?fbm(vec3(d.x*9.,d.y*60.,d.z*9.)+q*4.,5):fbm(d*24.,6));}`;
 
-const SURF = HEAD + CAM + LIT + `in vec3 d,w;out vec4 o;uniform samplerCube tA,tB,tD;uniform mat3 uCl;
+const SKIN = HEAD + CAM + LIT + GROUND + `in vec3 d,w;out vec4 o;uniform samplerCube tB,tD;uniform mat3 uCl;
 uniform vec3 uPal[6],uSea[2],uGlow[3],uFill,uLamp,uLamp2;uniform vec4 uMode;uniform vec2 uRise,uBeat,uGlowCap;uniform float uT,uFlash,uSunK,uGloss,uGlowK,uSelf;uniform vec4 uMarble;
 float h1(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
 vec3 ramp(float x){x=clamp(x,0.,1.)*5.;int i=int(min(x,4.));return mix(uPal[i],uPal[i+1],smoothstep(0.,1.,x-float(i)));}
-void main(){vec3 D=normalize(d);vec4 a=texture(tA,D),b=texture(tB,D);float den=texture(tD,D).r;
+`;
+const SURF = SKIN + `void main(){vec3 D=normalize(d);vec4 a=texture(tA,D),b=texture(tB,D);float den=texture(tD,D).r;
  vec3 N0=normalize(uM*D),N=normalize(uM*normalize(a.rgb*2.-1.)),V=normalize(uEye-w);
  float h=a.a-SEA,land=uMode.z>0.?smoothstep(-.002,.004,h):1.,mu=dot(N0,uSun),f=b.a-.5;
  vec3 g=ramp(mix(h*uRise.x+uRise.y,b.b,uMode.x)+f*uMode.y)*(1.+f*mix(1.1,.35,uMode.x));
@@ -293,9 +303,11 @@ void main(){vec3 D=normalize(d);vec4 a=texture(tA,D),b=texture(tB,D);float den=t
  if(uMarble.w>0.){float m=texture(tB,uCl*D).g+f*.5;g=mix(g,uMarble.rgb*(.55+.9*m),smoothstep(.12,1.,m)*uMarble.w);}
  float cs=texture(tB,uCl*normalize(D+transpose(uM)*uSun*.02)).g*(1.-uMode.x)*(1.-uMarble.w);
  vec3 sun=sunTint(mu)*uSunK,H=normalize(uSun+V);float sh=1.-.55*smoothstep(.3,.8,cs);
+ vec3 S=uSun*uM;float up=high(D,0.),dim=mix(1.,.35+.65*hollow(D,up),land);if(mu>-.1)sh*=lit(D,up,S);
  vec3 c=g*sun*max(dot(N,uSun),0.)*sh+(wet*uGloss+uMode.w)*sun*sh*(pow(max(dot(N,H),0.),110.)*.7+pow(max(dot(N,H),0.),16.)*.06);
  float ml=max(dot(N,normalize(MOON)),0.);
- c+=(g+.01)*uFill*(.1+.95*ml*ml)+(wet+uMode.w*.6)*uFill*pow(max(dot(N,normalize(normalize(MOON)+V)),0.),30.)*.22;
+ if(land>0.&&mu<.5)ml*=mix(1.,lit(D,up,normalize(MOON)*uM),land);
+ c+=(g+.01)*uFill*(.1*dim+.95*ml*ml*dim)+(wet+uMode.w*.6)*uFill*pow(max(dot(N,normalize(normalize(MOON)+V)),0.),30.)*.22;
  // cracks, veins and glowing shores
  float k=b.b*(1.-uMode.x),k2=k*k;if(uBeat.x>0.){k=pow(k,mix(uGlowCap.y,1.,smoothstep(1.4,3.,length(uEye)))); // finer lines close up
   float id=dot(D,vec3(3.1,5.3,4.1))+f*2.;k*=1.-.22*uBeat.x*(1.+sin(uT*.7+id*3.));k2=k*k;
@@ -319,15 +331,9 @@ const HALOF = kind => HEAD + `#define HALO ${kind}\n` + NOISE + `in float a,h;in
 float ray(float d,float w){return exp(-d*d/(w*w));}
 void main(){vec3 c=vec3(0);vec2 e=vec2(r.x,r.y);
 #if HALO==0
- // corona and loops of fire
- float s=fbm(vec3(e*7.,h*2.2-uT*.05),5),s2=fbm(vec3(e*26.,h*3.-uT*.09),4),fa=fwidth(vn(e.xyx))+length(vec2(dFdx(e.x),dFdy(e.x)))+length(vec2(dFdx(e.y),dFdy(e.y))),fh=fwidth(h),fade=smoothstep(1.,.55,h);
+ // corona
+ float s=fbm(vec3(e*7.,h*2.2-uT*.05),5),s2=fbm(vec3(e*26.,h*3.-uT*.09),4),fade=smoothstep(1.,.55,h);
  c=(uHalo[0]*exp(-h*7.)*(.35+3.*s*s2)+uHalo[1]*pow(s,2.5)*s2*exp(-h*3.2)*3.)*fade;
- for(int i=0;i<15;i++){vec3 q=hash3(ivec3(i,7,3)),z=hash3(ivec3(i,17,9));float m=(float(i)+.8*q.x)*.418879,d=mod(a-m+3.14159,6.2831853)-3.14159;
-  float wide=.022+.085*q.y,high=.12+.62*q.z*q.z+.1*q.y;d+=(z.x-.5)*.35*h;if(abs(d)>wide*1.8||h>high*1.5)continue;
-  float l=length(vec2(d/wide,h/high)),f=min(fa/wide+fh/high,.2),along=atan(h/high,d/wide),live=.6+.4*sin(uT*.22+z.y*6.3);
-  for(int j=0;j<7;j++){float k=float(j),n=vn(vec3(along*1.7,k*5.3+q.x*40.,uT*.06))-.5,R=1.08-.085*k+n*.34,w=max(.011+.02*abs(n),f*.8);
-   c+=mix(uHalo[1],uHalo[2],.6-.08*k)*ray(l-R,w)*live*(.25+1.3*vn(vec3(along*3.+k*9.,k,uT*.1+q.y*9.)))*smoothstep(1.4,.3,h/high);}
-  c+=uHalo[0]*ray(l-.9,.35)*.22*live*fade;}
 #elif HALO==1
  // curtains: fine rays hanging from slow folds
  float t=uT*.05,on=smoothstep(.34,.62,vn(vec3(e*2.1+r.z,t*.6)))*.9+.1,fold=fbm(vec3(e*7.+r.z,t),3),fine=vn(vec3(e*70.+r.z,t*2.5))*.6+vn(vec3(e*190.,t*3.))*.4;
@@ -448,7 +454,7 @@ void main(){vec2 p=(uv*2.-1.)*uSpan;float r=length(p),an=atan(p.y,p.x);vec3 c=ve
  o=vec4(sqrt(clamp(c*rim*.25,0.,1.)),a*rim);}`;
 // uSkyMap: half width in units of the object, speed of the flow, speed of turning, pulse; uTilt: angle, flatness, companion
 const PHENV = HEAD + `uniform vec3 uEye;uniform mat4 uVP;uniform mat3 uAt;uniform vec4 uSkyMap;out vec2 p;
-void main(){p=(vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.)*uSkyMap.x;gl_Position=uVP*vec4(uEye+uAt*vec3(p,1.)*3.,1);}`;
+void main(){p=(vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.)*uSkyMap.x;gl_Position=uVP*vec4(uEye+uAt*vec3(p,1.)*3.,1);gl_Position.z=gl_Position.w;}`;
 const PHENF = HEAD + `in vec2 p;out vec4 o;uniform sampler2D tS;uniform vec4 uSkyMap,uTilt,uFriend,uGem;uniform float uT,uSkyK,uGlowK;
 vec4 at(vec2 q){vec4 c=texture(tS,q/uSkyMap.x*.5+.5);return vec4(c.rgb*c.rgb*4.,c.a);}
 vec4 disc(vec2 q){q=vec2(q.x*uTilt.x+q.y*uTilt.y,(q.y*uTilt.x-q.x*uTilt.y)/uTilt.z);float a=uT*uSkyMap.z,c=cos(a),s=sin(a);return at(vec2(q.x*c-q.y*s,q.x*s+q.y*c));}
@@ -506,20 +512,26 @@ function random(s) { return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s 
 /* ---------- programs and geometry ---------- */
 let P;
 try {
-  P = {bake: program(FSQ, BAKE), dens: program(FSQ, DENS), sky: program(FSQ, SKYF), planet: program(PLV, PLF), cloud: program(PLV, CLF),
-    tower: program(TWV, TWF), road: program(RDV, RDF), air: program(FSQ, ATF), down: program(FSQ, DOWN), up: program(FSQ, UP), post: program(FSQ, POST)};
+  P = {bake: program(FSQ, BAKE), dens: program(FSQ, DENS), sky: program(FAR, SKYF), planet: program(TILEV, PLF), cloud: program(PLV, CLF),
+    air: program(FAR, ATF), haze: program(TILEV, HAZEF), down: program(FSQ, DOWN), up: program(FSQ, UP), post: program(FSQ, POST)};
 } catch (e) { console.error('Planet shaders failed, showing the still background.', e); return; }
+// What stands on a world, and how places shape its ground: one entry of FORMS, see forms/ and docs/architecture.md
+const FORMS = window.FORMS || {}, built = {}; let form, baker, skin, realm = null; // realm: a form that is no planet, draws itself and says where its places are, see forms/star.js
 // the other worlds need more shaders: compile them on first use, and stay on Earth if that fails
 function outfit() {
   try {
-    if (world.kind !== undefined && !P.surf) Object.assign(P, {form: [], neb: program(FSQ, NEB), surf: program(PLV, SURF)});
-    if (world.kind !== undefined) P.form[world.kind] ||= program(FSQ, FORM(world.kind));
+    form = built[world.form] ||= FORMS[world.form](kit);
+    if (world.kind !== undefined) {
+      P.neb ||= program(FSQ, NEB); if (form.ground) P.near ||= program(FSQ, NEAR);
+      baker = (P.form ||= {})[form.ground ? world.kind + world.form : world.kind] ||= program(FSQ, FORM(world.kind, form.ground));
+      skin = (P.surf ||= {})[form.surface ? world.form : 'any'] ||= program(TILEV, form.surface ? SKIN + form.surface : SURF);
+    } else { baker = P.bake; skin = P.planet; }
     if (world.ring && !P.ring) P.ring = program(RINGV, RINGF);
     if ((world.rocks || world.moon) && !P.rock) P.rock = program(ROCKV, ROCKF);
     if (world.halo) (P.halo ||= [])[world.halo.kind] ||= program(HALOV, HALOF(world.halo.kind));
     if (world.beam) P.beam ||= program(BEAMV, BEAMF);
-    realm = world.scene ? scenes[world.scene] ||= window.SCENES[world.scene](kit) : null;
-  } catch (e) { console.error('Shaders for this world failed, showing Earth.', e); world = WORLDS[0]; realm = null; }
+    realm = form.camera ? form : null;
+  } catch (e) { console.error('Shaders for this world failed, showing Earth.', e); if (world === WORLDS[0]) throw e; world = WORLDS[0]; return outfit(); }
   sky = SKIES.find(k => k.id === wish) || SKIES.of(seed, world); wish = null;
   if (sky?.kind) try { P.phen ||= program(PHENV, PHENF); if (!(P.skies ||= {})[sky.id]) P.skies[sky.id] = program(FSQ, SKYBAKE(sky.kind)); }
   catch (e) { console.error('The sky phenomenon failed, showing plain stars.', e); sky = null; }
@@ -538,20 +550,37 @@ const sphere = n => { // cube sphere
   buffer(new Uint32Array(ix), gl.ELEMENT_ARRAY_BUFFER); return {vao, n: ix.length};
 };
 const mesh = sphere(GRID), shell = sphere(48);
-const box = (() => { // open-bottomed box, position and normal
-  const o = [], face = (n, a, b, c, d) => [a, b, c, a, c, d].forEach(p => o.push(...p, ...n)), h = .5;
-  face([1,0,0], [h,0,h], [h,0,-h], [h,1,-h], [h,1,h]); face([-1,0,0], [-h,0,-h], [-h,0,h], [-h,1,h], [-h,1,-h]);
-  face([0,0,1], [-h,0,h], [h,0,h], [h,1,h], [-h,1,h]); face([0,0,-1], [h,0,-h], [-h,0,-h], [-h,1,-h], [h,1,-h]);
-  face([0,1,0], [-h,1,h], [h,1,h], [h,1,-h], [-h,1,-h]); return buffer(new Float32Array(o));
+// The ground: tiles of 32x32 squares, all of the same size, so that there are no gaps. Near the ground more and smaller ones, and only those in view.
+const TILE = 32, tile = (() => {
+  const v = [], ix = []; for (let y = 0; y <= TILE; y++) for (let x = 0; x <= TILE; x++) { v.push(x/TILE, y/TILE); if (x < TILE && y < TILE) { const i = y*(TILE+1) + x; ix.push(i, i+TILE+1, i+1, i+1, i+TILE+1, i+TILE+2); } }
+  const vao = gl.createVertexArray(), rows = gl.createBuffer(); gl.bindVertexArray(vao); attrib(buffer(new Float32Array(v)), 0, 2); attrib(rows, 1, 4, 4, 0, 1);
+  buffer(new Uint32Array(ix), gl.ELEMENT_ARRAY_BUFFER); gl.bindVertexArray(null); return {vao, rows, n: ix.length, count: 0, lod: 0, sets: {}};
 })();
-const SEG = 14, strip = buffer(new Float32Array(Array.from({length: (SEG+1)*2}, (_, i) => [(i >> 1)/SEG, i % 2 ? 1 : -1]).flat()));
+function tiles() {
+  const d = Math.hypot(...cam.eye), n = (d < 2 ? 20 : 10) * (small ? .6 : 1), top = (world.u.uRelief ?? WORLDS[0].u.uRelief)*.5, round = PI/2/n*.75, V = cam.VP, rows = [];
+  const all = tile.sets[n] ||= Array.from({length: 6*n*n}, (_, i) => { const f = floor(i/n/n), y = floor(i/n) % n, x = i % n, [a, b] = [x, y].map(k => Math.tan(((k + .5)/n*2 - 1)*PI/4)); return {row: [f, x, y, n], d: norm([[1,-b,-a],[-1,-b,a],[a,1,b],[a,-1,-b],[a,-b,1],[-a,-b,-1]][f])}; });
+  const see = cos(min(PI, Math.acos(1/d) + Math.acos(1/(1 + top)) + round)), up = cam.eye.map(x => x/d), r = round + top;
+  const sides = [0, 1].flatMap(i => [1, -1].map(k => { const p = [0,1,2,3].map(c => V[c*4+3] + k*V[c*4+i]), l = Math.hypot(p[0], p[1], p[2]); return p.map(x => x/l); }));
+  for (const t of all) { const p = app(M, t.d); if (dot(p, up) > see && sides.every(q => dot(q, p) + q[3] > -r)) rows.push(...t.row); }
+  tile.count = rows.length/4; tile.lod = Math.log2(FACE/n/TILE); gl.bindBuffer(gl.ARRAY_BUFFER, tile.rows); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(rows), gl.DYNAMIC_DRAW);
+}
+const terrain = u => { gl.uniform1f(u.uLod, tile.lod); gl.bindVertexArray(tile.vao); gl.drawElementsInstanced(gl.TRIANGLES, tile.n, gl.UNSIGNED_INT, 0, tile.count); };
+
+
+/* ---------- many copies of one thing, for the forms ---------- */
+// one draw call: `shape` holds the numbers of one thing, `rows` one line per copy; the sizes say how they split into attributes 0, 1, 2 ...
+function copies(shape, sizes, rows, rowSizes) {
+  const vao = gl.createVertexArray(), a = Array.isArray(shape) ? buffer(new Float32Array(shape)) : shape, b = buffer(new Float32Array(rows)), sum = v => v.reduce((x, y) => x + y, 0); let loc = 0, at = 0;
+  gl.bindVertexArray(vao); for (const k of sizes) { attrib(a, loc++, k, sum(sizes), at); at += k; } at = 0; for (const k of rowSizes) { attrib(b, loc++, k, sum(rowSizes), at, 1); at += k; } gl.bindVertexArray(null);
+  litter.push(() => { gl.deleteVertexArray(vao); gl.deleteBuffer(b); if (Array.isArray(shape)) gl.deleteBuffer(a); }); return {vao, n: rows.length/sum(rowSizes)};
+}
 
 /* ---------- world ---------- */
-let texA, texB, texD, towers, roads, cities = [], heights, M = [1,0,0,0,1,0,0,0,1], ready = false, baking = 0, fade = 0;
+let texA, texB, texD, texP, near, cities = [], heights, M = [1,0,0,0,1,0,0,0,1], ready = false, baking = 0, fade = 0;
 const HN = 96, bakeFBO = gl.createFramebuffer(), seedVec = [0, 0, 0];
 
 function bakeFace(a, b, face, size) {
-  const q = world.kind === undefined ? P.bake : P.form[world.kind];
+  const q = baker;
   gl.bindFramebuffer(gl.FRAMEBUFFER, bakeFBO);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + face, a, 0);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_CUBE_MAP_POSITIVE_X + face, b, 0);
@@ -559,8 +588,27 @@ function bakeFace(a, b, face, size) {
   gl.viewport(0, 0, size, size); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
   gl.useProgram(q.p); paint(q.u); gl.uniform3fv(q.u.uSeed, seedVec); gl.uniform1i(q.u.uFace, face);
   if (q !== P.bake) { gl.uniform1f(q.u.uTexel, 2/size); if (q.u['uSpot[0]']) gl.uniform4fv(q.u['uSpot[0]'], spots); }
+  if (q.u.tPlaces) { unit(0, gl.TEXTURE_2D, texP, q.u.tPlaces); near.forEach((t, i) => unit(1 + i, gl.TEXTURE_CUBE_MAP, t, q.u[i ? 'tNearB' : 'tNearA'])); }
   gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
+function survey() { // a tiny copy of the ground for the processor
+  const a = cubemap(HN, false), b = cubemap(HN, false); heights = [];
+  for (let f = 0; f < 6; f++) { bakeFace(a, b, f, HN); const px = new Uint8Array(HN*HN*4); gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.readPixels(0, 0, HN, HN, gl.RGBA, gl.UNSIGNED_BYTE, px); heights.push(px); }
+  gl.deleteTexture(a); gl.deleteTexture(b);
+}
+function register() { // hand the places to the shaders: a list, and for every part of the ground those nearby
+  const n = max(cities.length, 1), data = new Float32Array(n*8), size = 64;
+  cities.forEach((c, i) => { data.set([...c.d, c.reach], i*4); data.set([c.size ?? 0, c.luck, c.name ? 1 : 0, c.w], (n + i)*4); });
+  if (texP) gl.deleteTexture(texP); texP = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texP);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, n, 2, 0, gl.RGBA, gl.FLOAT, data);
+  for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
+  if (!form.ground) return;
+  near ||= [0, 1].map(() => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_CUBE_MAP, t); gl.texStorage2D(gl.TEXTURE_CUBE_MAP, 1, gl.RGBA16UI, size, size); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_CUBE_MAP, k, gl.NEAREST); return t; });
+  gl.bindFramebuffer(gl.FRAMEBUFFER, listFBO ||= gl.createFramebuffer()); gl.viewport(0, 0, size, size); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
+  gl.useProgram(P.near.p); unit(0, gl.TEXTURE_2D, texP, P.near.u.tPlaces); gl.uniform1i(P.near.u.uN, cities.length); gl.bindVertexArray(empty);
+  for (let f = 0; f < 6; f++) { near.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_CUBE_MAP_POSITIVE_X + f, t, 0)); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]); gl.uniform1i(P.near.u.uFace, f); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+}
+let listFBO, litter = []; // buffers of the planet in view, deleted with it
 function heightAt([x, y, z]) {
   const X = Math.abs(x), Y = Math.abs(y), Z = Math.abs(z); let f, u, v, m;
   if (X >= Y && X >= Z) { m = X; f = x > 0 ? 0 : 1; u = x > 0 ? -z : z; v = -y; }
@@ -576,6 +624,7 @@ const order = (() => {
 })();
 const busiest = Math.log(1 + Math.max(1, ...places.map(p => p.linkedBy.length)));
 function populate() {
+  const {gap: room = p => .075 + .035*p.size, small: crowd = n => max(460, n + 220), smallGap = .04, cluster: [together, around] = [.5, .3], reach: wide = () => 0} = form.sites || {};
   const rnd = random(seed), anchors = new Map(); cities = [];
   const ball = () => { const z = rnd()*2 - 1, a = rnd()*2*PI, r = sqrt(1 - z*z); return [r*cos(a), z*.86, r*sin(a)]; };
   const near = (c, r) => { const b = ball(); return [c[0]+b[0]*r, c[1]+b[1]*r, c[2]+b[2]*r]; };
@@ -590,73 +639,36 @@ function populate() {
   const reach = min(1.5, sqrt(places.length / 44) * .52), tight = min(1, sqrt(228 / max(places.length, 1))); // many places stand closer
   order.forEach((p, i) => {
     p.size = Math.log(1 + p.linkedBy.length) / busiest; // 0 to 1: the most used place is a metropolis
-    const gap = (.075 + .035*p.size) * tight, home = anchors.get(p.group), r = reach * sqrt(i / places.length);
+    const gap = room(p) * tight, home = anchors.get(p.group), r = reach * sqrt(i / places.length);
     p.d = i === 0 ? place(k => near(home0, .02 + k*.0008), gap, 1500) : (home ? place(k => near(home, .16 + k*.0025), gap) : null) || place(k => near(home0, r + k*.004), gap) || place(ball, gap*.6, 2000);
     if (!p.d) return; // no room left: the page still has its link
     if (p.group && !home) anchors.set(p.group, p.d);
     cities.push(Object.assign(p, {w: .56 + p.size*.62 + rnd()*.12}));
   });
-  const towns = world.floats ? cities.length + 150 : max(460, cities.length + 220);
+  const towns = crowd(cities.length);
   for (let i = cities.length; i < towns; i++) {
-    const near1 = cities.length && rnd() < .5 ? cities[floor(rnd()*cities.length)].d : null;
-    const d = place(near1 ? () => near(near1, .3) : ball, .04); if (d) cities.push({d, w: rnd() < .22 ? .55 + rnd()*.4 : .2 + rnd()*.28});
+    const near1 = cities.length && rnd() < together ? cities[floor(rnd()*cities.length)].d : null;
+    const d = place(near1 ? () => near(near1, around) : ball, smallGap); if (d) cities.push({d, w: rnd() < .22 ? .55 + rnd()*.4 : .2 + rnd()*.28});
   }
+  const luck = random(seed ^ 0x3c6ef372); for (const c of cities) { c.luck = luck(); c.reach = wide(c); c.top = c.foot = world.u.uLift || 0; }
+  register(); if (form.ground) survey();
   // light density map
-  const data = new Float32Array(cities.length * 4); cities.forEach((c, i) => data.set([...c.d, c.w], i*4));
-  const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, cities.length, 1, 0, gl.RGBA, gl.FLOAT, data);
-  for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
   if (texD) gl.deleteTexture(texD); texD = cubemap(256, false);
   gl.bindFramebuffer(gl.FRAMEBUFFER, bakeFBO); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_CUBE_MAP_POSITIVE_X, null, 0);
   gl.drawBuffers([gl.COLOR_ATTACHMENT0]); gl.viewport(0, 0, 256, 256); gl.useProgram(P.dens.p); gl.bindVertexArray(empty);
-  unit(0, gl.TEXTURE_2D, t, P.dens.u.uCity); gl.uniform1i(P.dens.u.uN, cities.length);
+  unit(0, gl.TEXTURE_2D, texP, P.dens.u.tPlaces); gl.uniform1i(P.dens.u.uN, cities.length);
   for (let f = 0; f < 6; f++) { gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + f, texD, 0); gl.uniform1i(P.dens.u.uFace, f); gl.drawArrays(gl.TRIANGLES, 0, 3); }
-  gl.deleteTexture(t);
-  // towers
-  const tw = [];
-  for (const c of cities) {
-    const big = c.w > .5, size = c.size ?? .2, n = big ? 12 + floor(rnd()*14 + size*size*74) : 3 + floor(rnd()*6), spread = (big ? .027 + .025*size : .013) * (world.floats ? .62 : 1);
-    c.top = world.u.uLift;
-    if (world.floats) for (let i = 0, k = big ? 6 : 4; i < k; i++) { const z = big ? .038 + c.w*.026 : .02; tw.push(...c.d, .5, z, z*Math.tan(PI/2/k), -.0035, i*PI/k + c.w*9); }
-    for (let i = 0; i < n; i++) {
-      const g = sqrt(-2*Math.log(1 - rnd()*.95)) * spread * .55, a = rnd()*2*PI;
-      const e = norm([c.d[2], .001, -c.d[0]]), k = [c.d[1]*e[2]-c.d[2]*e[1], c.d[2]*e[0]-c.d[0]*e[2], c.d[0]*e[1]-c.d[1]*e[0]];
-      const d = norm([0,1,2].map(j => c.d[j] + (e[j]*cos(a) + k[j]*sin(a))*g)); if (!world.floats && heightAt(d) < .002) continue;
-      const tall = Math.exp(-((g/spread)**2)*2.2), h = big ? .006 + (.034 + .034*size)*tall*(.2 + rnd()**1.7) : .003 + rnd()*.008;
-      const w = .0024 + rnd()*.0026 + h*.045, q = .7 + rnd()*.5, r = rnd()*.4 + c.w*9, id = rnd();
-      if (h > .024) { tw.push(...d, id, w, w*q, h*.62, r, ...d, id, w*.72, w*q*.72, h*.86, r, ...d, id, w*.42, w*q*.42, h, r, ...d, .5, w*.06, w*.06, h*1.16, r); }
-      else tw.push(...d, id, w, w*q, h, r);
-      c.top = max(c.top, world.u.uLift + h);
-    }
-  }
-  const tb = buffer(new Float32Array(tw)), vao = gl.createVertexArray(); gl.bindVertexArray(vao);
-  attrib(box, 0, 3, 6, 0); attrib(box, 1, 3, 6, 3); attrib(tb, 2, 4, 8, 0, 1); attrib(tb, 3, 4, 8, 4, 1); towers = {vao, n: tw.length / 8};
-  // roads: every city to its nearest neighbours, over land. A road is left out when a third city lies between the two,
-  // which leaves no triangles: a calm web instead of a net
-  const rd = [], seen = new Set();
-  cities.forEach((c, i) => {
-    cities.map((o, j) => [dot(c.d, o.d), j]).filter(([, j]) => j !== i).sort((a, b) => b[0] - a[0]).slice(0, 3).forEach(([k, j]) => {
-      const id = min(i, j) + '-' + max(i, j); if (seen.has(id) || k < cos(.3)) return; seen.add(id);
-      if (cities.some(t => t !== c && t !== cities[j] && dot(t.d, c.d) > k && dot(t.d, cities[j].d) > k)) return;
-      const o = cities[j]; let wet = 0;
-      for (let s = 1; s < 10; s++) if (!world.floats && heightAt(norm([0,1,2].map(a => mix(c.d[a], o.d[a], s/10)))) < 0) wet++;
-      if (wet < 3) rd.push(...c.d, rnd(), ...o.d, (rnd() - .5) * Math.acos(min(k, 1)) * 1.2);
-    });
-  });
-  const rb = buffer(new Float32Array(rd)), rv = gl.createVertexArray(); gl.bindVertexArray(rv);
-  attrib(strip, 0, 2); attrib(rb, 1, 4, 8, 0, 1); attrib(rb, 2, 4, 8, 4, 1); roads = {vao: rv, n: rd.length / 8};
-  gl.bindVertexArray(null);
+  litter.forEach(free => free()); litter = [];
+  form.build(cities, rnd); gl.bindVertexArray(null);
 }
 const AXIS = norm([.86, .5, 0]), GOAL = norm([.12, .36, .92]);
 function start(s, w) {
-  seed = s; world = w || WORLDS.of(s); outfit(); dress(); ready = false; baking = 0; fade = 0; resize(); document.dispatchEvent(new CustomEvent('planet:new', {detail: {thing: world.thing, home: world.home}}));
+  seed = s; world = w || WORLDS.of(s); outfit(); dress(); ready = false; baking = 0; fade = 0; resize(); document.dispatchEvent(new CustomEvent('planet:new', {detail: {home: world.home}}));
   if (realm) { realm.start(s); texD ||= cubemap(4, false); compose(); baking = 6; ready = true; if (!running) fade = 1; arcs?.reset(); wake(); return; } // no ground to bake, no towns
   compose();
   const r = random(s ^ 0x5bd1e995); for (let i = 0; i < 3; i++) seedVec[i] = r()*180 + 20;
   if (world.floats) { M = world.pole ? mul3(turnTo([0, 1, 0], world.pole), rot([0, 1, 0], r()*6)) : mul3(rot([0, 1, 0], r()*6), rot([1, 0, 0], r()*6)); settle(); }
-  const a = cubemap(HN, false), b = cubemap(HN, false); heights = [];
-  for (let f = 0; f < 6; f++) { bakeFace(a, b, f, HN); const px = new Uint8Array(HN*HN*4); gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.readPixels(0, 0, HN, HN, gl.RGBA, gl.UNSIGNED_BYTE, px); heights.push(px); }
-  gl.deleteTexture(a); gl.deleteTexture(b);
+  if (form.ground) { cities = []; register(); } survey();
   populate();
   if (!world.floats) M = opening();
   if (!world.floats) settle();
@@ -701,6 +713,7 @@ function dress() {
   tones = Object.entries({...WORLDS.look.u, ...world.u}).map(([k, v]) => [v.length % 3 === 0 && v.length > 3 ? k + '[0]' : k, v]);
   root.style.setProperty('--lamp', world.accent); root.style.setProperty('--sky', world.link); root.style.setProperty('--shade', world.shade || '3,7,16'); root.dataset.world = sky ? world.id + '-' + sky.id : world.id; // Earth with something bright in its sky needs the darker title, too
   const name = document.getElementById('world'); if (name) name.textContent = sky ? world.name + ', ' + sky.name : world.name;
+  const what = document.getElementById('what'); if (what) what.textContent = world.form; // "Every island is ..."
   const rnd = random(seed ^ 0x2545f491);
   if (sky && sky !== painted) paintSky();
   if (world.u.uNebula) {
@@ -838,7 +851,7 @@ function camera(start) { // start: as if at the top of the page, whatever the vi
   const n = .05, f = 9, a = 1/(T*asp), b = 1/T, e = [-dot(R, eye), -dot(U, eye), dot(F, eye)], z = -(f+n)/(f-n), zt = -2*f*n/(f-n), VP = [];
   for (let c = 0; c < 4; c++) { const x = c < 3 ? R[c] : e[0], y = c < 3 ? U[c] : e[1], q = c < 3 ? -F[c] : e[2]; VP.push(a*x - sx*q, b*y - sy*q, z*q + (c === 3 ? zt : 0), -q); }
   // sunrise on the limb first, then the sun swings round to light the whole globe
-  const az = mix(.46, .2, tall), el = limb + .012, s0 = [sin(el)*sin(az), sin(el)*cos(az), -cos(el)], k = s * 1.95, axis = norm([s0[1]*.75, -s0[0]*.35 + .82, 0.12]);
+  const [aside, rise] = world.sun || [0, 0], az = mix(.46, .2, tall) + aside*(1 - s), el = limb + .012 + rise*(1 - s), s0 = [sin(el)*sin(az), sin(el)*cos(az), -cos(el)], k = s * 1.95, axis = norm([s0[1]*.75, -s0[0]*.35 + .82, 0.12]);
   cam = {eye, R, U, F, VP, lens: [T*asp, T, sx, sy], sun: norm(app(rot(axis, k), s0)), s};
   if (!start) travel?.camera(cam, asp, tall);
 }
@@ -852,22 +865,22 @@ function draw() {
   resize(); camera(); swing(); realm?.prepare(time);
   const cl = rot([.1, .99, 0], time * .0035);
   gl.bindFramebuffer(gl.FRAMEBUFFER, ms.f); gl.viewport(0, 0, W, H); gl.depthMask(true); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-  gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
-  let u = use(P.sky); unit(0, gl.TEXTURE_CUBE_MAP, texN || texD, u.tN); heavens(u.uTurn); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); phenomenon();
-  if (realm) realm.draw(time); else { // the planet, up to its rings
-  gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
-  u = use(world.kind === undefined ? P.planet : P.surf); cubes(u); if (u.uT) { gl.uniform1f(u.uT, time); gl.uniform1f(u.uFlash, calm.matches ? 0 : 1); } gl.uniform1f(u.uShell, 0); gl.uniformMatrix3fv(u.uCl, false, cl); gl.frontFace(gl.CCW); gl.bindVertexArray(mesh.vao); gl.drawElements(gl.TRIANGLES, mesh.n, gl.UNSIGNED_INT, 0);
-  u = use(P.tower); cubes(u); gl.uniform1f(u.uOver, 0); gl.disable(gl.CULL_FACE); gl.bindVertexArray(towers.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 30, towers.n);
-  gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
-  u = use(P.road); cubes(u); gl.uniform2f(u.uRes, W, H); gl.uniform1f(u.uT, time); gl.uniform1f(u.uW, max(1.1, H / 620) * mix(1, .6, cam.s)); gl.bindVertexArray(roads.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, (SEG+1)*2, roads.n);
+  gl.disable(gl.BLEND); let u;
+  if (realm) { // sky first, since most of what follows is see-through
+    gl.disable(gl.DEPTH_TEST); u = use(P.sky); unit(0, gl.TEXTURE_CUBE_MAP, texN || texD, u.tN); heavens(u.uTurn); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); realm.draw(time);
+  } else {
+  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(gl.CCW); tiles();
+  u = use(skin); cubes(u); if (u.uSeed) gl.uniform3fv(u.uSeed, seedVec); if (u.uT) { gl.uniform1f(u.uT, time); gl.uniform1f(u.uFlash, calm.matches ? 0 : 1); } gl.uniformMatrix3fv(u.uCl, false, cl); terrain(u);
+  gl.disable(gl.CULL_FACE); form.solid?.(time);
+  // the sky only where nothing stands in front of it
+  gl.depthMask(false); u = use(P.sky); unit(0, gl.TEXTURE_CUBE_MAP, texN || texD, u.tN); heavens(u.uTurn); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); phenomenon();
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); form.glow?.(time);
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.CULL_FACE);
   u = use(P.cloud); cubes(u); gl.uniformMatrix3fv(u.uCl, false, cl); gl.bindVertexArray(shell.vao);
   const N = world.clouds[small ? 1 : 0]; for (let i = 0; i < N; i++) { gl.uniform1f(u.uShell, 1.017 + i/(N-1)*.014); gl.uniform1f(u.uK, i/(N-1)); gl.drawElements(gl.TRIANGLES, shell.n, gl.UNSIGNED_INT, 0); }
-  gl.disable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST); gl.blendFunc(gl.ONE, gl.SRC_ALPHA);
-  use(P.air); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
-  // tower tops stand in front of the air behind them
-  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-  u = use(P.tower); cubes(u); gl.uniform1f(u.uOver, 1); gl.bindVertexArray(towers.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 30, towers.n);
+  gl.blendFunc(gl.ONE, gl.SRC_ALPHA); u = use(P.haze); unit(0, gl.TEXTURE_CUBE_MAP, texA, u.tA); terrain(u);
+  gl.disable(gl.CULL_FACE); use(P.air); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); form.over?.(time);
   garnish(); }
   arcs?.draw(time);
   travel?.draw(cam, time);
@@ -896,7 +909,7 @@ function project(c, foot) {
   if (realm) return realm.project(c, foot);
   const p = app(M, c.d);
   if (p[2] * cam.eye[2] < 1.03) return null; // beyond the horizon
-  const [x, y] = screen(p, foot ? 1.004 + world.u.uLift : 1.006 + c.top); return [x*canvas.clientWidth, y*canvas.clientHeight];
+  const [x, y] = screen(p, foot ? 1.004 + c.foot : 1.006 + c.top); return [x*canvas.clientWidth, y*canvas.clientHeight];
 }
 function at(x, y, only) { // the place under a point: its whole skyline counts, not only the ground
   if (!cam || travel?.away) return null;
@@ -944,13 +957,13 @@ const turn = (x, y) => { if (realm) realm.turn(x, y); else M = mul3(rot([0, 1, 0
 
 /* ---------- input ---------- */
 let drag = null;
+// what forms/*.js get to work with
+const kit = {gl, canvas, small, calm, HEAD, NOISE, CAM, LIT, GROUND, AIR, program, buffer, copies, unit, use, cubes, random, heightAt, norm, dot, mix, FSQ, attrib, target, empty, order, cross, clamp, rot, mul3, app, back, get stage() { return stage; }, get world() { return world; }, get cam() { return cam; }, get size() { return [W, H]; }};
 // the flight to the moon and the Impressum there, see moon.js; null leaves the plain link
 const travel = window.MOON?.({gl, canvas, calm, small, HEAD, NOISE, FACEDIR, FSQ, CAM, program, cubemap, unit, use, mesh, empty, wake});
 // what the choice of a place needs to know, always as it is right now
-const stage = {first, tour, places, facing, face, front: [.6, .69, .2], get bridge() { return realm?.bridge; }, get cam() { return cam; }, get world() { return world; }, get texA() { return texA; }, get running() { return running; }, get drag() { return drag; }, get pointer() { return drag ? null : pointer; }, get away() { return !!travel?.away; }};
+const stage = {first, tour, places, facing, face, front: [.6, .69, .2], get cam() { return cam; }, get world() { return world; }, get links() { return form?.links; }, get texA() { return texA; }, get running() { return running; }, get drag() { return drag; }, get pointer() { return drag ? null : pointer; }, get away() { return !!travel?.away; }};
 const arcs = window.ARCS?.({gl, canvas, calm, stage, HEAD, CAM, program, attrib, unit, use, project, at, wake});
-// what a scene of its own gets to work with
-const kit = {gl, canvas, calm, small, HEAD, NOISE, FSQ, CAM, program, buffer, attrib, unit, use, target, empty, stage, order, random, maths: {dot, norm, cross, mix, clamp, ease, rot, mul3, app, back}};
 canvas.addEventListener('pointerdown', e => {
   if (drag) { dragged = true; return; } // a second finger: whatever this becomes, it is no tap
   if (e.button) return;
