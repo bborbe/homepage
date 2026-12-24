@@ -18,6 +18,20 @@ Replace the minimal link page at https://benjamin-borbe.de with something specta
 | Ten kinds of world, one per seed | Ben wanted more variety from "New planet", realism not needed. `docs/planet-reference.png` is the reference |
 | All text and links are real HTML | Readable without WebGL or JavaScript, and indexable |
 
+## Change links or repositories
+
+Nobody has to open the planet code for this. Edit only:
+
+| To change | Edit | Then |
+|---|---|---|
+| Links, texts, featured projects | `site/index.html` | nothing. `data-city="agent"` ties an entry to its city |
+| First city, order of the calm tour, groups, repositories to leave out, a different address, label or note for a city | `content/cities.json` | `tools/update-repos.sh --offline` |
+| The repositories themselves (new ones, new dependencies) | nothing | `tools/update-repos.sh` |
+
+The script checks `content/cities.json` and stops with a message if a name is unknown. It writes `content/fetched.json`, `site/cities.js` and the list between the two "all projects" markers in `site/index.html`. Do not edit those by hand.
+
+A featured project that is not a city (for example not on GitHub) is a normal entry without `data-city`.
+
 ## Run it
 
 ```bash
@@ -42,15 +56,20 @@ Add `--software` on a machine without a GPU. The script prints console and shade
 
 | File | Purpose | Deploy |
 |---|---|---|
-| `index.html` | All content, plus the CSS | yes |
+| `index.html` | All content | yes |
+| `site.css` | Look of the page. Colours of label and connections are variables in the second `:root` rule | yes |
 | `worlds.js` | The ten kinds of world: palettes and settings, and the rule from seed to kind | yes |
 | `planet.js` | Renderer, world generation, input | yes |
 | `moon.js` | The moon, the flight to it, and the routing of the Impressum | yes |
+| `arcs.js` | Which city is shown, the arcs of light between cities, where the label stands | yes |
+| `page.js` | The only link between page and planet: wording of the label, addresses, project lists, "Copy link", `?city=` | yes |
+| `cities.js` | Data: names, notes, groups and links between cities. Generated, the shape is described at its top | yes |
 | `moon.css` | Look of the Impressum, used by both HTML files | yes |
 | `impressum.html` | The Impressum as a page of its own, served for `/impressum` | yes |
-| `repos.js` | `window.REPOS = [[name, language], ...]` | yes |
 | `fonts.css` | Archivo, subset and embedded as base64 (SIL OFL) | yes |
-| `update-repos.sh` | Rebuilds `repos.js` using `gh` and `jq` | no |
+| `content/cities.json` | Choices made by hand, see above | no |
+| `content/fetched.json` | What GitHub said last time | no |
+| `tools/update-repos.sh` | Builds `cities.js` and the list of all projects using `gh` and `jq` | no |
 | `tools/shot.py` | Screenshot helper | no |
 | `README.md`, `HANDOVER.md` | Documentation | no |
 
@@ -58,24 +77,28 @@ Add `--software` on a machine without a GPU. The script prints console and shade
 
 In the order I would do them:
 
-1. **Fill in the repositories.** `repos.js` has 44 hand-collected names. GitHub showed 241 public repositories on 2026-12-24. Run `./update-repos.sh`, then look at the page again: the named region grows with the count (`reach` in `populate()`). The script was only tested with a fake `gh`. It skips archived repositories and includes forks.
+1. **Repositories.** Done: 228 cities with 703 connections. See "Change links or repositories".
 2. **Test on real hardware.** Chrome, Safari and Firefox on the Mac, and an iPhone. Check frame rate, startup time, and that the planet appears at all in Safari.
-3. **Test touch.** On phones, horizontal drags should turn the planet and vertical drags should scroll. A very quick tap on a city may not open it, because `hot` is only set in the next frame (see `label()`).
+3. **Test touch.** On phones, horizontal drags should turn the planet and vertical drags should scroll. Only emulated touch was tried.
 4. **Serve the Impressum.** The server must send `impressum.html` for `/impressum` (nginx: `try_files $uri $uri.html $uri/ =404`). `python3 -m http.server` does not do that: the flight works there, but reloading or opening `/impressum` gives a 404.
 5. **Deploy.** How the live site is built and hosted was not looked at.
 6. **Optional clean-up.** Remove `<meta name="claude:search">` from `index.html`; only the claude.ai preview uses it. Consider adding a favicon and Open Graph image, since neither exists yet.
 
 ## Page structure
 
-- **Hero:** name, "Software engineer in Wiesbaden, Germany.", the four original links (GitHub, LinkedIn, 500px, Games), a short note, and the buttons "New planet" and "Pause".
-- **Open source:** agent, dark-factory, claude-supervisor, kafka-log-verify, git-rest. Descriptions are reworded from GitHub.
+- **Hero:** name, "Software engineer in Wiesbaden, Germany.", the four original links (GitHub, LinkedIn, 500px, Games), one sentence about the cities, and the buttons "New planet" and "Pause".
+- **Open source:** agent, dark-factory, claude-supervisor, kafka-log-verify, git-rest. Descriptions are reworded from GitHub. Below them "All 228 projects", a closed list with plain links that works without JavaScript.
 - **Browser games:** Driftline and Echo Sky Run, then links to the other seven.
 - **Footer:** Impressum.
 
 Behaviour:
 
 - Scrolling moves the camera from low orbit to a view of the whole globe, and swings the sun round to light it.
-- Dragging turns the planet. Hovering shows a city's name; clicking opens the repository. With no pointer nearby, one named city in the open part of the view is labelled, if there is one.
+- Dragging turns the planet. Hovering a city shows its label and its arcs: one colour runs out to what it uses, the other comes in from what uses it. The light always moves from the user to the used. Clicking the city or the label opens the repository.
+- Touch: the first tap selects, a tap on the label or a second tap opens.
+- When nobody points, the first city (`agent`) is shown, then other well-linked ones, 7.5 seconds each. In the globe view too.
+- Pointing at a project in the lists turns the globe to its city. Keyboard focus only turns it, slowly, if the city is on the far side. With reduced motion both are a cut.
+- `?city=NAME` opens the planet with that city in front. It is written only by a tap or "Copy link", never by hovering. Unknown names, seeds and types are ignored.
 - `?seed=NUMBER` selects a planet, and with it the kind of world. The default is 1862, the Earthlike one. "New planet" writes its seed into the URL.
 - `?type=NAME` overrides the kind for testing: earth, ice, lava, gas, ringed, toxic, desert, storm, ocean, shattered.
 - "New planet" goes through all ten kinds in random order before one returns, and never shows the same kind twice in a row. The name of the kind stands next to the buttons.
@@ -91,18 +114,31 @@ Behaviour:
 - Earth uses the original `BAKE` and `PLF` shaders. All others share `FORM` (ground, `kind` 0 to 4) and `SURF` (colour, glow). These, and the ring and rock shaders, are compiled on first use by `outfit()`, so the default page starts as fast as before. If they fail, Earth is shown.
 - In `FORM` the blue channel of `texB` holds cracks, glowing shores, canyons or gas bands instead of moisture.
 - `dress()` makes what belongs to a world but not to its ground: page colours, nebula cubemap (baked once, one texture read per pixel), ring profile, rocks.
-- `settle()` ties storms and the spin axis to the opening position. `swing()` turns ringed and banded worlds while scrolling, so the ring arches over the horizon first and is seen from the side later. `garnish()` draws rocks, small moon and ring after the air.
+- `settle()` ties storms and the spin axis to the opening position. `swing()` turns ringed and banded worlds while scrolling, so the ring arches over the horizon first and is seen from the side later. Meanwhile `plan()` turns them around their pole, so that the first city is in sight at the end as well. `garnish()` draws rocks, small moon and ring after the air.
 - Worlds with `floats` have no ground for cities, so they stand on platforms and `heightAt` is not asked.
 - Lightning: two slow flashes about every eight seconds, each in one region. Off with `prefers-reduced-motion`.
 - On all worlds except Earth the page darkens the sky behind the title (`[data-world]` rules in `index.html`, colour `shade`).
 
 To add a world, append an entry to `worlds.js` and look at it with `?type=`.
 
+## Content and rendering are separate
+
+`planet.js`, `arcs.js` and `worlds.js` know places, names, groups and links between places. They do not know GitHub, repositories or languages. `page.js` knows those, but nothing about WebGL. They meet in `window.PLANET` and three events, described at the top of `planet.js`. The planet also works with an empty list, 3 or 1000 places, and any characters in names.
+
+## Cities, arcs and label (arcs.js)
+
+- **Sites.** `populate()` places the first city, then everything linked with it, then the tour, then the most used. So the neighbourhood of the first city is around it. Size grows with the logarithm of how often a city is used.
+- **Opening view.** `arcs.front()` says where the first city should stand: beside the links, or low in the gap between title and links on a phone, where it also lowers the horizon. `opening()` then tries 72 turns around that point and scores skyline, horizon, linked cities in sight and water. Worlds with `floats` keep their designed position and place the first city there.
+- **Drawing.** All arcs and beacons are one instanced draw call. Two slots: the current city and the one fading out. Colours are in `HUES`, per kind of world, and nowhere else; the label gets them as `--arc-in` and `--arc-out`.
+- **Who is shown.** In this order: what the page asks for (`ask`), the pointer, a kept selection (`keep`), the tour. While anything but the tour is shown, the planet does not turn by itself.
+- **Label.** `spot()` measures the real label and tries places around the city until one is free. `TEXT` lists what it must not cover. If nothing is free, there is no label. On phones it stays away while the project text fills the screen.
+- The label can be reached with the mouse although other cities lie on the way: `heading()` ignores them while the pointer gets closer to the label.
+
 ## How planet.js works
 
 1. **Small height bake.** `start(seed)` renders a 96 px height cubemap and reads it back, so JavaScript can tell land from sea (`heightAt`).
-2. **Population.** `populate()` picks a region with plenty of land for the named cities, groups related repositories (`family()`), adds unnamed towns (at least 460 places in total), then builds the light density map, towers and roads.
-3. **Opening view.** `start()` turns the planet so the named cities face the camera.
+2. **Population.** `populate()` picks a region with plenty of land for the named cities, groups related places, adds unnamed towns (at least 460 places in total), then builds the light density map, towers and roads.
+3. **Opening view.** `opening()` picks the best view with the first city in front, see above.
 4. **Full bake.** `tick()` renders one cubemap face per frame, six in total:
    - `texA`: surface normal in RGB, height in A
    - `texB`: streets, clouds, moisture, fine noise
@@ -116,9 +152,9 @@ The second tower pass is deliberate. The atmosphere is drawn over the whole scre
 
 | To change | Look at |
 |---|---|
-| Default planet | `seed`, line 15 |
-| Texture and mesh detail | `FACE`, `GRID`, line 13 |
-| Mountain height | `RELIEF`, line 13 |
+| Default planet | `seed`, near the top |
+| Texture and mesh detail | `FACE`, `GRID`, near the top |
+| Mountain height | `RELIEF`, near the top |
 | Continents, mountains | `height()` in `BAKE` |
 | Colours, clouds, air, storms, rings of one kind of world | its entry in `worlds.js` |
 | Surface colours, city light strength | `PLF` (Earth), `SURF` (others) |
@@ -129,17 +165,22 @@ The second tower pass is deliberate. The atmosphere is drawn over the whole scre
 | Camera distance, horizon position, sun | `camera()` |
 | Turning speed | `dt*.011` in `tick()` (twice) |
 | Exposure | `uExp` at the end of `draw()` |
-| Where the automatic label may appear | `open` in `label()` |
+| Where the automatic label may appear | `open()` in `arcs.js` |
+| Arc colours, height, speed | `HUES`, `path()` in `VERT`, `f` in `FRAG`, all in `arcs.js` |
+| How long the tour stays | `STAY`, `REST` in `arcs.js` |
+| Which place opens the page, tour, groups | `content/cities.json` |
 
 ### Pitfalls
 
-- `setCam()` must run for any program that uses camera uniforms. Unused uniforms are removed by the GLSL compiler, so `use()` checks for both `uEye` and `uR`.
+- `setCam()` must run for any program that uses camera uniforms. Unused uniforms are removed by the GLSL compiler, so `use()` checks for `uEye`, `uR` and `uVP`.
 - The planet mesh winds counter-clockwise. With `gl.CW` you see the inside of the far, sunlit half.
 - `wake()` does nothing until `texA` exists. Removing that check makes frames render before the bake.
 - `worlds.js` must be loaded before `planet.js`.
 - Every uniform in `u` is set by name. A misspelt name fails silently.
 - `FORM` uses screen derivatives (`away()`) to keep cracks equally wide, so it depends on `uTexel` matching the size of the bake.
-- Reset `pinned` in `start()`, otherwise the label keeps following a city from the previous planet.
+- `arcs.reset()` must run at the end of `start()`, otherwise the label keeps following a city from the previous planet.
+- Multisampling can push a varying a little outside its range at the edge of an arc. `pow()` of a negative number is then NaN and bloom spreads it, so `FRAG` clamps.
+- A tap or click is resolved with the camera and the position at that moment (`drop()`), never with what the last frame found.
 - Text shading uses pseudo-elements with `z-index:-1`. They need `isolation:isolate` on `main`, or they disappear behind the planet.
 
 ## The Impressum on the moon (moon.js)
@@ -163,7 +204,7 @@ A click on "Impressum" flies to a moon, and the text appears there. Back, Escape
 
 **Moon.** Two cubemaps (relief and colour, together about 95 MB on desktop, 24 MB on small screens) are baked in the first 12 frames of a flight and deleted after the return. Visitors who never open the Impressum pay nothing for them. The fragment shader adds small craters and marches towards the sun for the shadows.
 
-**Hooks in planet.js.** All start with `travel`: creation above the input code, `zoom` and `camera` in `camera()`, `draw` in `draw()`, `tick` in `tick()`, `away` in `label()`. Remove `moon.js` and everything still works with plain links.
+**Hooks in planet.js.** All start with `travel`: creation above the input code, `zoom` and `camera` in `camera()`, `draw` in `draw()`, `tick` and `away` in `tick()`. Remove `moon.js` and everything still works with plain links.
 
 Things to know:
 
@@ -179,8 +220,13 @@ Things to know:
 - If it is still slow, try these first: lower `FACE`, fewer cloud shells (`clouds` in `worlds.js`), fewer atmosphere steps (`N` in `ATF`), or a lower pixel ratio limit in `resize()`.
 
 - One frame including a wait for the GPU, M5 Max, 2880×1720 pixels: 5 to 7 ms for every kind of world, about 1 ms of it noise. Earth before the ten worlds were added: 5.1 to 5.8 ms, after: 5.7 to 6.3 ms. Phones were not measured; there the other worlds use fewer cloud shells and half the rocks.
+- The arcs do not show in the frame time: median 6 to 8 ms with and without them, also with the 88 arcs of `errors` (same machine and size, 180 frames each).
 
 ## Tested so far
+
+Cities and arcs, by script in headless Chromium 1255 on a Mac GPU: first city, hover, click, label click, tap, second tap, tap within one frame, pointer cancel, second finger, drag, rotation, "Copy link", links with known and unknown city, seed and type, Impressum round trip, keyboard focus, Pause, reduced motion, "New planet", no JavaScript, no WebGL, context loss. All ten kinds with three seeds each on desktop and one on a phone: every city placed, `agent` first, label never over text. Contrast of text at least 4.5:1 in three frames of every kind. Other data: none, empty, 3, 1000 places, odd names. Real touch devices, Safari and Firefox were not tried.
+
+Before that:
 
 In headless Chromium 1255 on a Mac GPU (ANGLE Metal), for all ten kinds: hero and globe at 1440×860, three seeds each, hero and globe at 390×844, all 44 repositories placed, clicking a city, text contrast behind hero and projects, no shader or JavaScript errors. Also: seed links, "New planet", Pause, hidden tab, reduced motion, the fallback without WebGL, `file://`, and failure of the extra shaders.
 
@@ -198,8 +244,8 @@ Not tested: a real phone, real Safari, and the trip in Firefox or WebKit.
 ## Prompt to continue in Claude Code
 
 ```text
-Read HANDOVER.md, then work through the open tasks in order. Start by running
-./update-repos.sh and taking screenshots with tools/shot.py at desktop and phone
+Read HANDOVER.md, then work through the open tasks in order. Start by
+taking screenshots with tools/shot.py at desktop and phone
 size. Keep it static: no framework, no build step, no third-party requests.
 Check visual changes with a screenshot before calling them done. Ask me before
 deploying.
