@@ -83,7 +83,7 @@ let crowds, belt, shades, lanes = new Float32Array(LANES*2), start = [1.25, 0], 
 const sight = (cam, x, y, far) => { const v = norm([0, 1, 2].map(i => cam.F[i] + cam.R[i]*(x*2 - 1)*cam.lens[0] + cam.U[i]*(1 - y*2)*cam.lens[1])); return cam.eye.map((e, i) => e + v[i]*far); }; // what is seen at a point of the screen
 // The first place floats before the visitor, a little to the right. The ring turns so that its part of the ring is there.
 function front(cam) {
-  const up = norm(kit.world.pole), p = kit.size[0] > kit.size[1] ? sight(cam, .64, .57, .24) : sight(cam, .55, .4, .3), y = dot(p, up), flat = p.map((x, i) => x - up[i]*y);
+  const up = norm(kit.world.pole), p = kit.size[0] > kit.size[1] ? sight(cam, .64, .57, .24) : sight(cam, .5, .45, .3), y = dot(p, up), flat = p.map((x, i) => x - up[i]*y);
   start = [Math.hypot(...flat), y]; return facing = norm(flat);
 }
 // Spread the places over the ring, none inside another. The first fifty, which are the first place, those linked with it and
@@ -97,11 +97,14 @@ function arrange(places) {
     const m = r/far*.5; if (sy - m/cam.lens[1] < top - .04 || wide && sx - m/cam.lens[0] < .32) return null; // it would touch the name or the links
     const y = dot(p, up), x = dot(p, facing), z = dot(p, aside), R = Math.hypot(x, z); return y > -.03 && y < .26 && R > (y > .05 ? 1.09 : IN) && R < OUT ? round(middle - Math.atan2(z, x), R, y) : null;
   };
+  // the first moon stays in sight: nothing between it and the visitor
+  const sky = ([x, y, z]) => { const a = middle - Math.atan2(z, x), R = Math.hypot(x, z); return [0, 1, 2].map(i => up[i]*y + (facing[i]*cos(a) + aside[i]*sin(a))*R - cam.eye[i]); };
+  const mine = sky(round(middle, ...start)), away = Math.hypot(...mine), hides = (at, r) => { const v = sky(at), far = Math.hypot(...v); return far < away + .05 && Math.acos(min(1, dot(v, mine)/far/away)) < 1.15*(r/far + radius(first)/away); };
   places.forEach((p, i) => {
     const r = radius(p), far = p.name ? .2 + PI*(i/places.length*1.3)**1.7 : PI; let at;
     for (let k = 0; k < 1500; k++) {
       const next = !i ? round(middle, ...start) : i < 50 && k < 1200 ? inView(r) : round(middle + (rnd()*2 - 1)*far, IN + .04 + (OUT - IN - .1)*rnd()**.8, p.size > .5 ? (rnd() - .4)*.09 : rnd()**2*.24 - .04);
-      if (!next) continue; at = next; if (done.every(([q, s]) => Math.hypot(q[0] - at[0], q[1] - at[1], q[2] - at[2]) > (r + s)*1.4 + .012)) break;
+      if (!next || i && k < 1400 && hides(next, r)) continue; at = next; if (done.every(([q, s]) => Math.hypot(q[0] - at[0], q[1] - at[1], q[2] - at[2]) > (r + s)*1.4 + .012)) break;
     }
     done.push([at, r]); p.far = Math.hypot(...at); p.d = norm(at);
   });
@@ -109,7 +112,7 @@ function arrange(places) {
 function build(places, rnd) {
   const rows = [[], [], []], dusk = [], w = kit.world; lanes.fill(1);
   const add = (at, r, luck, round) => { rows[r > .02 ? 0 : r > .0055 ? 1 : 2].push(...at, r, luck, round, (rnd() - .5)*(round > .8 ? .05 : .5), Math.floor(rnd()*5.99)); if (r > .008) dusk.push(...at, r); };
-  for (const p of places) { const r = radius(p), far = p.far ?? 1.5; add(p.d.map(x => x*far), r, p.luck, p.name ? min(1, .35 + p.size) : .1); p.foot = far - 1; p.top = far - 1 + r*.3; // links and label end in its middle: from here, up is mostly towards the visitor
+  for (const p of places) { const r = radius(p), far = p.far ?? 1.5; add(p.d.map(x => x*far), r, p.luck, p.name ? min(1, .35 + p.size) : .1); p.foot = far - 1; p.top = far - 1; // links and label end in its middle: from here, up is mostly towards the visitor
   }
   [...places].filter(p => p.name).sort((a, b) => b.size - a.size).slice(0, LANES).forEach((p, i) => lanes.set([Math.hypot(p.d[0], p.d[2])*p.far, radius(p)*.4], i*2));
   const middle = Math.atan2(places[0]?.d[2] ?? 0, places[0]?.d[0] ?? 1); // most of the gravel where the visitor is
