@@ -7,7 +7,7 @@
 :root{
  --space:var(--day,#dbe7f0) var(--night,#030710);
  --ink:var(--day,#0b1826) var(--night,#eef5fb);
- --soft:var(--day,#2c4053) var(--night,#c2d1df);
+ --soft:var(--day,#24384a) var(--night,#c2d1df);
  --sky:var(--day,#0b4f8a) var(--night,#8fd0ff);
  --lamp:var(--day,#8f3f00) var(--night,#ffb866);
  --line:var(--day,rgba(16,42,68,.2)) var(--night,rgba(160,205,240,.2));
@@ -26,7 +26,9 @@
  --arc-in:var(--day,#9a3d00) var(--night,#ffb964);
  --arc-out:var(--day,#0a5a9c) var(--night,#6fdcff);
  --pad:clamp(20px,4.4vw,72px);
+ --foot:480px; /* how far up the links reach */
 }
+@media(max-width:920px){:root{--foot:690px}} /* there the explanation stands below them */
 *{box-sizing:border-box;min-width:0}
 html{background:var(--space);overflow-x:clip} /* soft shades reach past the edge; phones would widen the page */
 body{margin:0;color:var(--ink);font:400 17px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
@@ -63,7 +65,7 @@ main,footer{position:relative;isolation:isolate;pointer-events:none}
 .hero{position:relative}
 main a,main button,main summary,footer a{pointer-events:auto}
 .hero{min-height:100svh;padding:clamp(28px,5.4vh,60px) var(--pad) clamp(20px,4vh,40px);display:flex;flex-direction:column;justify-content:space-between;gap:26vh}
-.hero::after{content:"";mask-image:var(--day,linear-gradient(#000 78%,transparent)) var(--night,none);position:absolute;z-index:-1;left:0;top:var(--day,42svh) var(--night,35svh);width:min(var(--day,680px) var(--night,820px),100%);height:75svh;background:radial-gradient(ellipse 100% 62% at 0 62%,rgba(var(--deep),var(--day,.8) var(--night,.9)),rgba(var(--deep),.78) var(--day,74%) var(--night,60%),transparent)}
+.hero::after{content:"";mask-image:var(--day,linear-gradient(#000 78%,transparent)) var(--night,none);position:absolute;z-index:-1;left:0;top:var(--day,auto) var(--night,35svh);bottom:var(--day,-16svh) var(--night,auto);width:min(var(--day,690px) var(--night,820px),100%);height:var(--day,calc(16svh + var(--foot))) var(--night,75svh);background:radial-gradient(ellipse 100% 62% at 0 62%,rgba(var(--deep),var(--day,.8) var(--night,.9)),rgba(var(--deep),.78) var(--day,74%) var(--night,60%),transparent)}
 h1{font-size:clamp(42px,7.7vw,132px);line-height:.98;letter-spacing:-.035em;margin-left:-.05em}
 .role{margin:.7em 0 0;font-size:clamp(18px,1.7vw,24px);line-height:1.4;color:var(--soft)}
 .role b{font-weight:600;color:var(--ink)}
