@@ -101,8 +101,9 @@ const GROUND = `uniform samplerCube tA;
 float high(vec3 D,float lod){return RELIEF*(max(textureLod(tA,D,lod).a,SEA)-SEA);} // height above the sea in planet radii
 float grain(){return fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));}
 // walk towards the light: 0 = something high stands in the way, 1 = the light arrives
-float lit(vec3 D,float h,vec3 L){vec3 p=D*(1.+h+.0007);float s=1.,t=.0026*(.7+.6*grain());
- for(int i=0;i<14;i++){vec3 q=p+L*t;float r=length(q);if(r>1.+RELIEF*.5)break;s=min(s,.5+(r-1.-high(q,float(i)*.2))/t*18.);if(s<=0.)return 0.;t*=1.38;}
+// (the round ground itself does not count, or evening would begin with a hard edge)
+float lit(vec3 D,float h,vec3 L){L=normalize(L+D*max(.045-dot(D,L),0.));vec3 p=D*(1.+h+.001);float s=1.,t=.003*(.9+.25*grain());
+ for(int i=0;i<14;i++){vec3 q=p+L*t;float r=length(q);if(r>1.+RELIEF*.5)break;s=min(s,.5+(r-1.-high(q,.8+float(i)*.25))/t*18.);if(s<=0.)return 0.;t*=1.38;}
  return smoothstep(0.,1.,s);}
 float hollow(vec3 D,float h){return smoothstep(-.012,.006,h-high(D,4.5))*.5+smoothstep(-.03,.012,h-high(D,6.))*.5;} // darker in valleys
 `;

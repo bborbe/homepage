@@ -17,12 +17,13 @@ vec3 ground(vec3 d,vec2 f){
   vec3 side=normalize(cross(p.d,vec3(.3,1.,.2))),turn=side*cos(p.luck*6.3)+cross(p.d,side)*sin(p.luck*6.3);
   if(big>0.||p.luck<.45){ // an island: beach, then hills, then ridges up to the summit
    s=r-1.;float in1=max(1.-r,0.),g=ridge(o*1.15+p.luck*50.,6);
-   up=R*3.6*(.35+.65*p.size)*(pow(in1,1.55)*(.35+1.15*g)+.10*in1);green=max(green,smoothstep(.08,.3,in1));
+   up=R*7.*(.3+.7*p.size)*(pow(in1,1.7)*(.25+1.5*g)+.06*in1);green=max(green,smoothstep(.08,.3,in1));
   }else if(p.luck<.8){float gap=vn(normalize(o)*1.9+p.luck*90.);s=abs(r-.78)-.17*smoothstep(.3,.5,gap);up=.02*smoothstep(0.,-.1,s);green=max(green,smoothstep(-.03,-.1,s)*.8);} // an atoll
   else{s=max(r-.95,.8-length(o-turn*.62));up=.012*smoothstep(0.,-.12,s);} // a sandbank
   float at=s*R;beach=min(beach,at);
-  float floorOf=-.004-.16*smoothstep(0.,.022,at)-.4*smoothstep(.01,.05,at);
+  float floorOf=-.004-.16*smoothstep(0.,.017,at)-.4*smoothstep(.01,.05,at);
   h=max(h,at<0.?.004+min(-at*2.4,.018)+up:floorOf);}
+ h=h>0.?h/(1.+h*1.15):h; // the highest summits come closer to each other, none is cut off
  return vec3(SEA+min(h,.495),clamp(.5+beach/SHORE,0.,1.),green);}`;
 
 /* ---------- surface ---------- */
@@ -38,7 +39,7 @@ void main(){vec3 D=normalize(d);vec4 a=texture(tA,D),b=texture(tB,D);float px=le
  float aa=max(fwidth(off),.0002),sea=smoothstep(-aa,aa,off);
  float cs=texture(tB,uCl*normalize(D+S*.02)).g,shade=(1.-.6*smoothstep(.3,.8,cs))*(mu>-.1?lit(D,up,S):1.);
  vec3 sun=sunTint(mu)*uSunK,c=vec3(0);float day=smoothstep(-.25,.35,mu);
- vec3 sky=mix(uFill*.10,uFill*.55,day);
+ vec3 sky=mix(uFill*.13,uFill*.6,day);
  if(sea<1.){ // land
   vec3 N=normalize(uM*normalize(a.rgb*2.-1.));float steep=1.-dot(N,N0),fine=vn(D*900.),grow=b.r*smoothstep(.42,.3,h+f*.25)*smoothstep(.34,.12,steep+f*.2);
   vec3 g=mix(uPal[0]*(.8+.5*fine),mix(uPal[1],mix(uPal[2],uPal[3],fine),smoothstep(.3,.7,b.b*.2+b.a+fine*.2)),smoothstep(.1,.5,grow));
@@ -50,26 +51,36 @@ void main(){vec3 D=normalize(d);vec4 a=texture(tA,D),b=texture(tB,D);float px=le
  }
  if(sea>0.){vec4 k=waves(D,px,f);vec3 N=normalize(N0-uM*(k.xyz-D*dot(k.xyz,D))*mix(.35,1.,smoothstep(.0,.03,off)));
   float depth=-min(h,0.),NV=max(dot(N,V),.02),F=.02+.98*pow(1.-NV,5.);
-  vec3 body=mix(uSea[1],uSea[0],1.-exp(-depth*11.));body=mix(uPal[0]*.75,body,smoothstep(0.,.035,depth+f*.02));
+  vec3 body=mix(uSea[1],uSea[0],1.-exp(-depth*15.));body=mix(uPal[0]*.5,body,smoothstep(0.,.035,depth+f*.02));
   float low=dot(reflect(-V,N),N0);vec3 mirror=mix(uFill*1.15,uFill*vec3(.25,.42,.6),smoothstep(0.,.5,low))*mix(.09,1.,day);
   c=body*(sun*(.25+.75*max(dot(N0,uSun),0.))*mix(.6,1.,shade)+sky)*(1.-F)+mirror*F;
-  float m=.0022+k.w*1.4;vec3 H=normalize(uSun+V);float e=max(dot(N,H),0.),t=(1.-e*e)/(e*e*m);
-  c+=sunTint(mu+.05)*exp(-t)/(m*60.)*.55*shade*(.25+F);
+  float m=.0035+k.w*1.6;vec3 H=normalize(uSun+V);float e=max(dot(N,H),0.),t=(1.-e*e)/(e*e*m);
+  c+=sunTint(mu+.05)*exp(-t)/(m*60.)*.9*shade*(.25+F);
   // breaking waves: lines that run up the beach, a reef further out, and a few whitecaps
-  float n=vn(D*260.+vec3(0,uT*.05,0)),n2=vn(D*900.-uT*.12),run=fract(off*150.+uT*.16+n*.35+f),line=smoothstep(.25,.0,run)*smoothstep(.014,.002,off);
-  float reef=exp(-sq((off-.0125-f*.006)/.0011))*smoothstep(.42,.62,vn(D*48.+uSeed)),foam=max(max(line*.9,smoothstep(.0022,.0,off+.0012*n2)),reef*.8)*smoothstep(.2,.65,n2+.18);
+  float n=vn(D*260.+vec3(0,uT*.05,0)),n2=vn(D*900.-uT*.12),run=fract(off*210.+uT*.16+n*.8+f),line=smoothstep(.3,.0,run)*smoothstep(.008,.001,off)*smoothstep(.35,.6,n);
+  float reef=exp(-sq((off-.012-(n-.5)*.004-f*.006)/.0008))*smoothstep(.5,.7,vn(D*40.+uSeed)),foam=max(max(line*.9,smoothstep(.0022,.0,off+.0012*n2)),reef*.8)*smoothstep(.2,.65,n2+.18);
   foam=max(foam,smoothstep(.80,.92,vn(D*340.+uT*.03)*.6+n2*.4)*.35*step(.02,off));
-  c=mix(c,vec3(.95,1.,1.)*(sun*max(mu+.1,0.)*shade+sky*1.1),clamp(foam,0.,.92));
+  c=mix(c,vec3(.62,.68,.7)*(sun*max(mu+.1,0.)*shade+sky*1.1),clamp(foam,0.,.92));
   if(sea<1.){c=mix(c*0.+c,c,sea);}
  }
  o=vec4(c,1);}`;
 
 function build(places) {
   const {uRelief} = kit.world.u;
-  for (const p of places) p.top = Math.min(.495*uRelief, p.name ? p.reach*3.6*(.35 + .65*p.size)*uRelief + .004 : .004);
+  for (const p of places) p.top = Math.min(.495*uRelief, p.name ? p.reach*4*(.3 + .7*p.size)*uRelief + .004 : .004);
 }
 return {
-  sites: {reach: p => p.name ? .017 + .047*p.size : .006 + .009*p.luck, gap: p => .066 + .05*p.size, small: named => named + 190, smallGap: .045},
+  sites: {reach: p => p.name ? .014 + .054*p.size**1.2 + .008*p.luck : .003 + .013*p.luck**3, gap: p => .066 + .06*p.size, small: named => named + 330, smallGap: .026},
   ground, surface, build,
+  // low routes that clear the summits in between (lod 6 is the ground without its details), with ships of light on them
+  links: {
+    width: 1.7, beacon: .3,
+    path: `vec3 route(vec3 a,vec3 b,float t,float th,float ph){float s=max(sin(th),1e-4);vec3 d=(sin((1.-t)*th)*a+sin(t*th)*b)/s,n=cross(a,b)/s;
+ d=normalize(d+n*(sin(t*3.1416)*(ph-.5)*th*.34+sin(t*9.4+ph*20.)*.004));
+ return d*(max(mix(ground(a),ground(b),smoothstep(0.,1.,t)),1.+RELIEF*(max(textureLod(tA,d,6.).a,SEA)-SEA)*1.7)+.004+min(th,.6)*mix(.11,.045,uRest)*4.*t*(1.-t));}`,
+    look: `vec4 look(vec3 c,float q,float e,float ph,float len,float head,float base,float crowd){
+ float line=exp(-e*e*34.),wake=exp(-e*e*4.)*(1.-e*e),dash=.55+.45*smoothstep(-.3,.3,sin(q*len*150.-uT*3.));
+ return vec4(c*base*(line*dash*1.15+wake*.22)+mix(c,vec3(1),.4)*head*(line*2.4+wake*.7),clamp(line*.7*dash+wake*.3,0.,.95)*mix(.85,.5+.3*uInk,crowd));}`,
+  },
 };
 };

@@ -135,7 +135,7 @@ Every part is optional except `build`.
 | `surface` | GLSL for the ground on the screen, instead of `SURF`. Everything declared in `SKIN` is there: colours of the world, light, `lit()`, `hollow()`, `high()`. Put `kit.NOISE` in front to use noise |
 | `build(places, rnd)` | Called for every new planet. Named and small places in one list; a place has `d` (direction), `size` (importance 0 to 1, only named ones), `reach`, `luck` (random 0 to 1), `name`. Set `top`, the height of its tip above the sea in planet radii: there the label points to |
 | `solid`, `glow`, `over` | Draw calls at three moments of a frame, see "One frame". Depth is written in `solid`, light is added in `glow`, `over` is the usual blending in front of the air. The state of blending and depth is already set; put it back if you change it |
-| `links` | How the links between places run and look: replaces parts of `ARC` in `arcs.js`, where the signatures are |
+| `links` | How the links between places run and look: `width`, `beacon` (height of the light at an end), `path` and `look`. It replaces parts of `ARC` in `arcs.js`, where the signatures are. Use `uRest` in your `path` and `look`, so that links stay in the background until somebody points at a place |
 
 In `ground` the places near `d` come nearest first:
 
@@ -178,6 +178,7 @@ The address is real: `/impressum` also works when opened directly, bookmarked or
 
 - **Sites.** `populate()` places the first city, then everything linked with it, then the tour, then the most used. So the neighbourhood of the first city is around it. Size grows with the logarithm of how often a city is used.
 - **Opening view.** `arcs.front()` says where the first city should stand: beside the links, or low in the gap between title and links on a phone, where it also lowers the horizon. `opening()` then tries 72 turns around that point and scores skyline, horizon, linked cities in sight and water. Worlds with `floats` keep their designed position and place the first city there.
+- **World first, links second.** While only the tour shows a place, its links are low, thin and faint, and just the five to the most used places are brighter. Pointing at a place, or choosing one, brings them all to full light. In GLSL that is `uRest`, 1 while nobody asks.
 - **Drawing.** All arcs and beacons are one instanced draw call. Two slots: the current city and the one fading out. Colours are in `HUES`, per kind of world, and nowhere else; the label gets them as `--arc-in` and `--arc-out`.
 - **Who is shown.** In this order: what the page asks for (`ask`), the pointer, a kept selection (`keep`), the tour. While anything but the tour is shown, the planet does not turn by itself.
 - **Label.** `spot()` measures the real label and tries places around the city until one is free. `TEXT` lists what it must not cover. If nothing is free, there is no label. On phones it stays away while the project text fills the screen.
