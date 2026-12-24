@@ -136,6 +136,23 @@ LINKED = {
 NO_CHANCE = """() => { let calls = 0, x = 7; Math.random = () => calls++ < 14 ? .999999 : (x = x*48271 % 2147483647)/2147483647; }"""
 
 
+# From now on the page gets its next picture so many milliseconds later
+SLOW_PICTURES = """pause => {
+  const next = window.realNext ||= window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = pause ? draw => setTimeout(() => next(draw), pause) : next;
+}"""
+
+# Follow a link, and say how many seconds later the text at the other end is there, 15 at most
+FLIGHT_TIME = """link => new Promise(done => {
+  const start = performance.now(), seconds = () => (performance.now() - start)/1000;
+  document.querySelector(link).click();
+  const timer = setInterval(() => {
+    if (document.documentElement.classList.contains('flying') && seconds() < 15) return;
+    clearInterval(timer); done(seconds());
+  }, 20);
+})"""
+
+
 def contrast(picture):
     mean = sum(picture) / len(picture)
     return (sum((v - mean) ** 2 for v in picture) / len(picture)) ** .5
@@ -321,6 +338,24 @@ class Test:
             until(page, "document.documentElement.dataset.world !== 'earth'", "another kind of world", self.patience)
             self.picture(page, unlike=before)
 
+    def check_first_screen(self):
+        """On a phone the name takes one line, and world, links and buttons fit on the first screen."""
+        page = self.open(size=(393, 674), motion=False)  # an iPhone, without what the bars of its browser cover
+        planet(page, self.patience)
+        for size in ((393, 674), (360, 640)):
+            page.set_viewport_size({"width": size[0], "height": size[1]})
+            at = page.evaluate("""() => {
+              const box = s => document.querySelector(s).getBoundingClientRect(), h1 = document.querySelector('h1');
+              return {lines: Math.round(h1.offsetHeight/parseFloat(getComputedStyle(h1).lineHeight)), wide: document.documentElement.scrollWidth,
+                above: box('header').bottom, links: box('.links').top, end: box('#controls').bottom};
+            }""")
+            name = f"{size[0]}x{size[1]}"
+            self.expect(at["lines"] == 1, f"{name}: the name takes {at['lines']} lines")
+            self.expect(at["wide"] <= size[0], f"{name}: the page is {at['wide']} wide")
+            self.expect(at["end"] <= size[1], f"{name}: the buttons end at {at['end']:.0f}")
+            world = (at["links"] - at["above"])/size[1]
+            self.expect(world > .45, f"{name}: only {world:.0%} of the screen is left for the world")
+
     def check_phone(self):
         """390x844 with reduced motion: standing still, and a cut to the moon instead of a flight."""
         page = self.open(size=PHONE, motion=False)
@@ -430,6 +465,23 @@ class Test:
           document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
         }""")
         self.at_home(page, "turned round before the flight began", sameDocument=True, search="?seed=77", scroll=scroll)
+
+    def check_slow_flight(self):
+        """However slow the pictures come, nobody waits long for the Impressum or for the way back."""
+        page = self.open("/", (320, 240) if self.software else (960, 600))
+        planet(page, self.patience)
+        if self.software:  # as in check_flight
+            page.evaluate(NO_DRAWING)
+            page.evaluate(PICTURE)  # returns when everything drawn before is done
+        for pause in (0, 200, 1000):  # milliseconds between two pictures
+            page.evaluate(SLOW_PICTURES, pause)
+            for way, link in (("there", "footer a"), ("back", "#impressum .back")):
+                seconds = page.evaluate(FLIGHT_TIME, link)
+                self.expect(seconds < 6, f"{pause} ms between pictures: the flight {way} takes {seconds:.1f} s")
+                if not pause and not self.software:
+                    self.expect(seconds > 2.5, f"at full speed the flight {way} takes only {seconds:.1f} s")
+                if seconds >= 6:
+                    return
 
     def check_direct_impressum(self):
         """/impressum opened directly shows its text, puts the planet behind it, and leads home."""

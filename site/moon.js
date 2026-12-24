@@ -51,7 +51,7 @@ window.MOON = kit => {
 
   /* ---------- flight ---------- */
   const THERE = 3.7, HOME = 3.1; // seconds
-  let want = direct, p = want ? 1 : 0, v = 0, last = 0, shown = want, scrolled = 0;
+  let want = direct, p = want ? 1 : 0, v = 0, last = 0, late = 0, shown = want, scrolled = 0; // late: how far the flight is behind the clock
   const here = Math.random().toString(36).slice(2); // marks history entries made by this document
   let search = location.search; // the planet in memory decides, not the history entry
 
@@ -67,7 +67,7 @@ window.MOON = kit => {
     }
   }
   function go(moon) {
-    if (want === moon) return; want = moon;
+    if (want === moon) return; want = moon; last = late = 0;
     if (moon && !root.classList.contains('away')) scrolled = scrollY;
     document.title = moon ? moonTitle : homeTitle;
     if (moon) rest(true);
@@ -161,8 +161,8 @@ window.MOON = kit => {
     gl.bindVertexArray(mesh.vao); gl.drawElements(gl.TRIANGLES, mesh.n, gl.UNSIGNED_INT, 0);
   }
   function tick(now) { // true while another frame is needed
-    const dt = last ? min((now - last)/1000, .07) : .016; last = now;
-    const end = want ? 1 : 0;
+    const real = last ? (now - last)/1000 : .016, dt = min(real, .25), end = want ? 1 : 0; last = now;
+    if ((late += real - dt) > 1) p = end; // no picture skips more than a quarter of a second; who falls behind by a whole one is there at once
     if (p !== end) {
       const speed = want ? 1/THERE : -1/HOME; v += (speed - v)*min(1, dt*9); p = clamp(p + v*dt, 0, 1); // turning round is a curve, not a jump
       if (want ? p > .88 : p < .1) show();
