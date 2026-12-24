@@ -16,6 +16,8 @@ const query = new URLSearchParams(location.search);
 let seed = (parseInt(query.get('seed'), 10) || 1862) >>> 0;
 const WORLDS = window.WORLDS; // worlds.js: palettes and settings per kind of world
 let world = WORLDS.find(w => w.id === query.get('type')) || WORLDS.of(seed);
+const SKIES = window.SKIES; // worlds.js: things far away in the sky
+let sky = null, wish = query.get('sky');
 
 /* ---------- shaders ---------- */
 const HEAD = `#version 300 es
@@ -70,12 +72,12 @@ uniform vec3 uDusk,uDay;
 vec3 sunTint(float mu){return mix(uDusk,uDay,smoothstep(-.02,.32,mu))*smoothstep(-.07,.16,mu);}
 const vec3 MOON=vec3(-.42,.52,.74);
 `;
-const SKYF = HEAD + NOISE + CAM + `in vec2 uv;out vec4 o;uniform vec3 uR,uU,uF,uStar;uniform vec4 uLens;uniform samplerCube tN;uniform float uNebula,uSkyK,uFlare;
+const SKYF = HEAD + NOISE + CAM + `in vec2 uv;out vec4 o;uniform vec3 uR,uU,uF,uStar;uniform vec4 uLens;uniform samplerCube tN;uniform float uNebula,uSkyK,uFlare;uniform mat3 uTurn;
 void main(){vec2 q=uv*2.-1.;vec3 v=normalize(uF+uR*(q.x-uLens.z)*uLens.x+uU*(q.y-uLens.w)*uLens.y);
- vec3 c=vec3(.0011,.0022,.0055);
- float band=exp(-pow(dot(v,normalize(vec3(.55,.62,.5)))*3.2,2.));
- float dust=fbm(v*5.+3.,5);c+=band*dust*dust*vec3(.022,.03,.055);
- for(int k=0;k<2;k++){float f=k==0?130.:260.;vec3 p=v*f;ivec3 i=ivec3(floor(p));vec3 h=hash3(i);
+ vec3 c=vec3(.0011,.0022,.0055),z=uTurn*v;
+ float band=exp(-pow(dot(z,normalize(vec3(.55,.62,.5)))*3.2,2.));
+ float dust=fbm(z*5.+3.,5);c+=band*dust*dust*vec3(.022,.03,.055);
+ for(int k=0;k<2;k++){float f=k==0?130.:260.;vec3 p=z*f;ivec3 i=ivec3(floor(p));vec3 h=hash3(i);
   float on=step(k==0?.972:.955-band*.05,hash(i+ivec3(3,91,k)));vec3 r=fract(p)-.25-.5*h;
   c+=on*exp(-dot(r,r)*(k==0?90.:55.))*mix(vec3(1.,.8,.6),vec3(.65,.82,1.),h.x)*pow(h.y,3.)*(k==0?2.2:.7);}
  float m=max(dot(v,uSun),0.);
@@ -360,6 +362,95 @@ void main(){vec3 V=normalize(uEye-w),N=normalize(cross(dFdx(w),dFdy(w)));if(dot(
  vec3 c=g*uDay*2.4*max(dot(N,uSun),0.)*sh+g*uFill*(.12+(uMoon.w>0.?1.3:.5)*max(dot(N,normalize(MOON)),0.))+uRim*pow(1.-max(dot(S,V),0.),3.)*.45*(.3+.7*sh);
  float e=(1.-smoothstep(0.,.035,abs(vn(l*2.2+9.)-.5)))*smoothstep(.5,.62,vn(l*1.3+30.));c+=uGlow[1]*e*uEmber;o=vec4(c,1);}`;
 
+/* ---------- sky phenomena: baked once into a picture, then moved a little ---------- */
+const SKYBAKE = kind => HEAD + `#define SKY ${kind}\n` + NOISE + `in vec2 uv;out vec4 o;uniform float uSpan;
+float sq(vec2 p){return dot(p,p);}
+mat2 turn(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
+vec3 fire(float x){return mix(mix(vec3(.20,.03,.008),vec3(1.,.33,.06),smoothstep(0.,.5,x)),vec3(1.,.82,.55),smoothstep(.45,1.,x));}
+vec3 warp(vec3 p,int n){return vec3(fbm(p,n),fbm(p+5.2,n),fbm(p.zxy+9.7,n))-.5;}
+float grains(vec2 p,float f,float some){vec3 g=vec3(p*f,1.);ivec3 i=ivec3(floor(g));vec3 h=hash3(i);return step(1.-some,hash(i+ivec3(5,9,2)))*exp(-sq(fract(g.xy)-.3-.4*h.xy)*mix(420.,60.,h.z*h.z*h.z))*(.15+1.3*h.z*h.z);}
+float glint(vec2 d,float s){d=abs(d)/s;return exp(-sq(d)*9.)*2.+exp(-length(d)*3.2)*.35+exp(-d.y*26.-d.x*1.7)*.5+exp(-d.x*26.-d.y*1.7)*.5;}
+void main(){vec2 p=(uv*2.-1.)*uSpan;float r=length(p),an=atan(p.y,p.x);vec3 c=vec3(0);float a=0.;
+#if SKY==1
+ // light bent round a black hole: every pixel follows its ray, 1 unit is the radius of the shadow
+ const float I=.2;vec3 n=vec3(0,cos(I),sin(I)),x=vec3(p*2.6,24.),v=vec3(0,0,-1),e2=cross(n,vec3(1,0,0));vec3 k=cross(x,v);float h2=dot(k,k),T=1.,fold=1.;
+ for(int i=0;i<260;i++){float q=dot(x,x),l=sqrt(q);if(l<1.){a=1.;break;}if(l>27.&&dot(x,v)>0.)break;
+  float dt=clamp(.045*l*l/(1.+.12*l),.02,.9);vec3 y=x;v+=-1.5*h2*x/(q*q*l)*dt;x+=v*dt;float s0=dot(y,n),s1=dot(x,n);
+  if(s0*s1<0.){vec3 z=mix(y,x,s0/(s0-s1));float d=length(z);vec2 f=vec2(dot(z,vec3(1,0,0)),dot(z,e2))/d;
+   float sp=2.4*log(d),cs=cos(sp),sn=sin(sp);vec3 g=vec3(f.x*cs-f.y*sn,f.x*sn+f.y*cs,0.);
+   float w=fbm(vec3(g.xy*1.3,d*1.9)+3.,6),w2=ridge(vec3(g.xy*2.1,d*3.7)+9.,5),den=smoothstep(2.5,3.5,d)*smoothstep(11.5,4.2,d)*(.25+1.5*w*w2*2.);
+   float hot=pow(3.4/d,1.25)*(.45+.95*w),shift=1.+.55*f.x*sqrt(3./d);c+=T*fire(hot*.86)*den*shift*pow(4./d,1.5)*1.15*fold;fold=.3;T*=1.-clamp(den*.8,0.,.93);}}
+ a=max(a,1.-T);
+ float ring=exp(-sq(vec2(r-1.012))/.0006);c+=vec3(1.,.8,.55)*ring*.9*smoothstep(-.35,.1,p.y);
+ float y=abs(p.y),jw=.045+.05*y,j=exp(-p.x*p.x/(jw*jw))*smoothstep(.95,1.25,y)*exp(-y*(p.y>0.?.42:1.1));c+=vec3(.32,.5,1.)*j*(.35+1.1*fbm(vec3(p.x*9.,p.y*1.3,4.),5))*(p.y>0.?1.:.4);
+ float re=length(p*vec2(1.,3.)),st=fbm(vec3(cos(an+log(re+.1)*1.5)*1.5,sin(an+log(re+.1)*1.5)*1.5,re*2.2),6);c+=mix(vec3(.05,.035,.09),vec3(.32,.12,.05),st)*smoothstep(.46,.75,st)*exp(-re*.24)*(1.-a);
+#elif SKY==2
+ // a tunnel of spiralling light
+ float u=an+2.3*log(r+.02),lr=log(r+.02);vec3 g=vec3(cos(u),sin(u),0.);
+ float n1=ridge(g*5.5+vec3(0,0,lr*1.3),6),n2=ridge(g*15.+vec3(3,0,lr*2.1),5),n3=ridge(g*38.+vec3(0,7,lr*3.),3),lo=fbm(g*1.5+vec3(4,4,lr*1.8),4);
+ float wall=smoothstep(.93,1.12,r)*exp(-(r-1.)*.85),b=pow(n1,2.2)*1.1+pow(n2,3.)*1.4+pow(n3,4.)*.9;
+ vec3 hue=mix(vec3(.30,.13,.95),vec3(.09,.32,1.),smoothstep(.38,.62,lo+.12*cos(an-.6)));hue=mix(hue,vec3(.35,.75,1.),smoothstep(1.2,2.4,b));
+ float hot=exp(-sq((p-vec2(1.02,-.42))/vec2(.42,.55)));c=hue*wall*(.10+b*1.25)*(.7+.9*cos(an+.5)*cos(an+.5));c+=vec3(.6,.8,1.)*hot*(.15+b)*smoothstep(.86,1.02,r)*.85;
+ c+=vec3(.55,.45,1.)*exp(-sq(vec2(r-1.02,0.))/.0016)*(.35+.8*n2);
+ c+=mix(vec3(.7,.6,1.),vec3(1.,.6,.8),lo)*grains(p,9.,.12)*wall*1.6;
+ c+=vec3(.012,.02,.09)*smoothstep(1.05,.2,r)+vec3(.05,.07,.28)*smoothstep(.55,1.,r)*smoothstep(1.06,.98,r);a=smoothstep(1.12,.9,r)*.94+.5*wall;
+#elif SKY==3
+ // glowing gas, dark dust with bright edges
+ vec2 q=turn(-.65)*p;vec3 z=vec3(p*.62,2.3),w=warp(z*1.1,5),w2=warp(z*3.+w*2.,5);float m=exp(-q.x*q.x*.085-q.y*q.y*(.32+.06*q.x));
+ float gas=fbm(z*1.25+w*1.7+w2*.35,8),dust=fbm(z*1.15+w*2.1+w2*.5+vec3(7,3,1),9)+.045*sin(q.y*1.7+.9),d=smoothstep(.475,.56,dust),edge=(dust<.492?exp((dust-.492)*24.):exp(-sq(vec2((dust-.492)/.012,0.))))*(.25+1.5*smoothstep(.35,.7,fbm(z*2.+w*3.+4.,5))),fil=pow(ridge(z*2.6+w*2.6+w2,7),2.5);
+ vec3 mag=vec3(1.,.12,.62),vio=vec3(.42,.16,1.),blu=vec3(.08,.30,1.),red=vec3(1.,.10,.16);
+ vec3 hue=mix(vio,mag,smoothstep(-.05,.10,w.x+.05*q.y));hue=mix(hue,blu,smoothstep(.02,.13,w.y-.02));hue=mix(hue,red,smoothstep(.6,2.6,q.x)*smoothstep(-.4,.7,q.y));
+ float e=smoothstep(.34,.72,gas)*m;c=hue*e*(.34+1.5*fil)*(1.-.9*d)*1.2+mix(hue,vec3(1.,.55,.78),.42*edge)*edge*m*(.3+1.5*gas)*(.35+fil*1.6)*1.1;
+ c+=hue*exp(-sq(p)*.9)*.35*(1.-d);
+ vec2 s1=p-vec2(-.35,1.05),s2=p-vec2(1.35,-.75),s3=p-vec2(.75,-1.9);c+=vec3(.35,.65,1.)*(glint(s1,.34)*.9+glint(s2,.24)*.8+glint(s3,.2)*.7+exp(-sq(s1)*2.2)*.28+exp(-sq(s2)*3.5)*.3);
+ c+=mix(vec3(1.,.8,.85),vec3(.7,.8,1.),w.z*4.+.5)*grains(p,11.,.10)*m*1.2;a=clamp(m*(.25+.75*d),0.,.93);
+#elif SKY==4
+ // a spiral galaxy seen from above; it is tilted while drawing
+ vec3 w=warp(vec3(p*1.6,3.),5);float rr=r+.06*w.z,u=an+w.x*.55,sp=u-2.9*log(rr+.16),arm=pow(.5+.5*cos(2.*sp),1.7),arm2=pow(.5+.5*cos(2.*sp+1.9),4.)+.35*pow(.5+.5*cos(4.*sp+.6),3.);
+ float s=u-3.3*log(rr+.16);vec3 g=vec3(cos(s),sin(s),0.);float n=fbm(g*3.2+vec3(0,0,rr*5.),7),nf=ridge(g*7.+vec3(2,1,rr*11.),6),lane=smoothstep(.42,.62,fbm(g*4.+vec3(5,5,rr*7.),7))*smoothstep(2.1,.5,rr)*smoothstep(.16,.42,rr);
+ float body=exp(-rr*1.05)*smoothstep(3.3,2.2,rr);vec3 warm=vec3(1.,.62,.34),cool=vec3(.13,.28,1.);
+ c=mix(warm,cool,smoothstep(.35,1.25,rr+.25*w.y))*body*((arm+arm2*.6)*(.15+1.9*n*nf*1.6)+.10)*2.6;c*=1.-.82*lane;
+ c+=vec3(1.,.72,.42)*(exp(-rr*rr*13.)*2.3+exp(-rr*3.3)*.75*(1.-.55*lane));c+=vec3(1.,.93,.8)*exp(-rr*rr*60.)*2.;
+ float kn=grains(p,13.,.22)*arm*body;c+=mix(vec3(.45,.6,1.),vec3(1.,.35,.55),step(.62,vn(vec3(p*5.,8.))))*kn*5.*smoothstep(.5,1.1,rr);a=clamp(body*1.5+exp(-rr*3.),0.,.85);
+#elif SKY==5
+ // a bright disc with a beam of light through its middle
+ vec2 q=vec2(p.x,p.y/.36);float d=length(q),b=atan(q.y,q.x),s=b+1.7*log(d+.1);vec3 g=vec3(cos(s),sin(s),0.);
+ float n=fbm(g*2.+vec3(0,0,d*5.5),7),f=ridge(g*4.+vec3(1,2,d*10.),6),ringy=.55+.45*sin(d*13.+n*7.),den=smoothstep(4.4,1.2,d)*smoothstep(.10,.24,d);
+ c=fire(pow(.75/(d+.28),1.05)*(.42+.8*n))*den*(.12+1.5*n*ringy+.9*f*f)*pow(1./(d+.45),1.25)*1.5;c+=mix(vec3(.16,.05,.20),vec3(.42,.10,.12),n)*smoothstep(.42,.7,n)*smoothstep(4.6,2.2,d)*.35;a=clamp(den*(.35+n),0.,.9);
+ float y=abs(p.y),back=p.y<0.?smoothstep(.55,1.35,y):1.,fall=exp(-y*(p.y>0.?.16:.45))*smoothstep(uSpan,uSpan*.5,y),wob=(fbm(vec3(p.y*2.4,3.,1.),4)-.5)*.012*y,x=p.x-wob;
+ float core=exp(-x*x/(.0009+.0010*y)),halo=exp(-abs(x)/(.09+.05*y)),st=fbm(vec3(x*16.,p.y*1.1,7.),5);
+ c+=(vec3(.75,.85,1.)*core*1.7+vec3(.20,.22,1.)*halo*(.25+1.*st)+vec3(.45,.15,.95)*exp(-abs(x)/(.32+.1*y))*.16*st)*fall*back;c+=vec3(1.,.92,.85)*exp(-dot(p,p)*46.)*2.6;
+ vec3 z=vec3(p*.7,5.),w=warp(z,5);float mist=fbm(z*1.5+w*2.,7);c+=mix(vec3(.10,.05,.38),vec3(.42,.07,.20),smoothstep(.4,-2.2,p.y))*smoothstep(.45,.8,mist)*exp(-r*r*.09)*.5;
+#else
+ // dust in front of a warm star: thick towards the star means a lit edge
+ vec2 L=vec2(.55,.2);vec3 z=vec3(p*.62,1.7),w=warp(z*1.2,5);vec2 q=turn(.75)*p;
+ #define THICK(P) (fbm(vec3((P)*.95,1.7)+w*.9,9)+.11*sin((turn(.75)*(P)).y*1.25+2.2)-.035*abs((turn(.75)*(P)).y))
+ float D=THICK(p),d=smoothstep(.47,.60,D);vec2 l=L-p;float far=length(l);l/=far+.001;
+ float g1=D-THICK(p+l*.07),g2=D-THICK(p+l*.2),g3=D-THICK(p+vec2(-.10,.17));float warmth=1./(1.+far*far*1.5),bil=ridge(vec3(p*2.4,3.)+w*2.2,7);
+ float m=smoothstep(uSpan*.98,uSpan*.45,r);
+ c=vec3(.016,.026,.045)*d*(.5+1.6*bil)+vec3(1.,.46,.17)*warmth*d*(clamp(g1*9.,0.,1.)*.95+clamp(g2*4.,0.,1.)*.55)*(.35+1.2*bil)+vec3(.30,.60,.85)*d*(clamp(g3*7.,0.,1.)*.55*(.3+1.1*bil)*smoothstep(1.2,-1.2,p.x-.5*p.y));
+ c+=vec3(1.,.42,.15)*(1.-d)*smoothstep(.40,.50,D)*warmth*.32+vec3(.07,.17,.30)*(1.-d)*smoothstep(.30,.50,D)*.55*smoothstep(1.,-1.5,p.x-.4*p.y);
+ c+=vec3(1.,.70,.42)*(glint(p-L,.5)*1.4*(1.-.45*d)+exp(-far*2.2)*.16*(1.-.8*d));c*=m;a=d*.96*m;
+#endif
+ float rim=smoothstep(1.,.72,length(uv*2.-1.));if(SKY==5||SKY==1)rim=smoothstep(1.,.8,max(abs(uv.x*2.-1.),abs(uv.y*2.-1.)));
+ o=vec4(sqrt(clamp(c*rim*.25,0.,1.)),a*rim);}`;
+// uSkyMap: half width in units of the object, speed of the flow, speed of turning, pulse; uTilt: angle, flatness, companion
+const PHENV = HEAD + `uniform vec3 uEye;uniform mat4 uVP;uniform mat3 uAt;uniform vec4 uSkyMap;out vec2 p;
+void main(){p=(vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.)*uSkyMap.x;gl_Position=uVP*vec4(uEye+uAt*vec3(p,1.)*3.,1);}`;
+const PHENF = HEAD + `in vec2 p;out vec4 o;uniform sampler2D tS;uniform vec4 uSkyMap,uTilt,uFriend,uGem;uniform float uT,uSkyK,uGlowK;
+vec4 at(vec2 q){vec4 c=texture(tS,q/uSkyMap.x*.5+.5);return vec4(c.rgb*c.rgb*4.,c.a);}
+vec4 disc(vec2 q){q=vec2(q.x*uTilt.x+q.y*uTilt.y,(q.y*uTilt.x-q.x*uTilt.y)/uTilt.z);float a=uT*uSkyMap.z,c=cos(a),s=sin(a);return at(vec2(q.x*c-q.y*s,q.x*s+q.y*c));}
+void main(){vec4 c;
+ if(uSkyMap.z!=0.){c=disc(p);if(uFriend.z>0.)c+=disc((p-uFriend.xy)/uFriend.z)*uFriend.w;}
+ else{vec2 q=vec2(p.x*uTilt.x+p.y*uTilt.y,p.y*uTilt.x-p.x*uTilt.y);
+  if(uSkyMap.y>0.){ // two shifted copies fade into each other, so the disc seems to stream for ever
+   float r=length(vec2(q.x,q.y/uTilt.z));vec2 v=vec2(-q.y/uTilt.z,q.x*uTilt.z)*uSkyMap.y/pow(max(r,.6),1.5);v*=min(1.,.7/max(length(v),.001))*smoothstep(uTilt.w,uTilt.w+.5,r);
+   float a=fract(uT*.11),b=fract(a+.5);c=mix(at(q-v*(a-.5)),at(q-v*(b-.5)),abs(a*2.-1.));}
+  else c=at(q);
+  c.rgb*=1.+uSkyMap.w*exp(-q.x*q.x*40.)*sin(abs(q.y)*5.-uT*1.6);}
+ c.rgb*=1.+uGem.z*exp(-dot(p-uGem.xy,p-uGem.xy)*5.)*sin(uT*.8);
+ o=vec4(c.rgb*uSkyK*uGlowK*uGem.w,c.a);}`;
+
 /* ---------- gl helpers ---------- */
 function program(vs, fs) {
   const p = gl.createProgram();
@@ -416,6 +507,10 @@ function outfit() {
     if (world.halo) (P.halo ||= [])[world.halo.kind] ||= program(HALOV, HALOF(world.halo.kind));
     if (world.beam) P.beam ||= program(BEAMV, BEAMF);
   } catch (e) { console.error('Shaders for this world failed, showing Earth.', e); world = WORLDS[0]; }
+  sky = SKIES.find(k => k.id === wish) || SKIES.of(seed, world); wish = null;
+  if (sky?.kind) try { P.phen ||= program(PHENV, PHENF); if (!(P.skies ||= {})[sky.id]) P.skies[sky.id] = program(FSQ, SKYBAKE(sky.kind)); }
+  catch (e) { console.error('The sky phenomenon failed, showing plain stars.', e); sky = null; }
+  if (sky?.id === 'none') sky = null;
 }
 
 const empty = gl.createVertexArray();
@@ -560,7 +655,7 @@ function start(s, w) {
 }
 
 /* ---------- what makes a world more than its ground ---------- */
-let tones = [], spots = new Float32Array(12), pole = null, swung = 0, texN, texR, ringBand, rocks;
+let tones = [], spots = new Float32Array(12), pole = null, swung = 0, texN, texR, texS, skyFBO, skyAt, painted, ringBand, rocks;
 const back = (m, v) => [0, 3, 6].map(i => m[i]*v[0] + m[i+1]*v[1] + m[i+2]*v[2]);
 const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
 const turnTo = (a, b, k = 1) => { a = norm(a); b = norm(b); return rot(norm(cross(a, b)), Math.acos(clamp(dot(a, b), -1, 1)) * k); };
@@ -574,9 +669,10 @@ function settle() { // the planet has its opening position: fix the storms and t
 }
 function dress() {
   tones = Object.entries({...WORLDS.look.u, ...world.u}).map(([k, v]) => [v.length % 3 === 0 && v.length > 3 ? k + '[0]' : k, v]);
-  root.style.setProperty('--lamp', world.accent); root.style.setProperty('--sky', world.link); root.style.setProperty('--shade', world.shade || '3,7,16'); root.dataset.world = world.id;
-  const name = document.getElementById('world'); if (name) name.textContent = world.name;
+  root.style.setProperty('--lamp', world.accent); root.style.setProperty('--sky', world.link); root.style.setProperty('--shade', world.shade || '3,7,16'); root.dataset.world = sky ? world.id + '-' + sky.id : world.id; // Earth with something bright in its sky needs the darker title, too
+  const name = document.getElementById('world'); if (name) name.textContent = sky ? world.name + ', ' + sky.name : world.name;
   const rnd = random(seed ^ 0x2545f491);
+  if (sky && sky !== painted) paintSky();
   if (world.u.uNebula) {
     const n = small ? 256 : 512; texN ||= cubemap(n, false);
     gl.bindFramebuffer(gl.FRAMEBUFFER, bakeFBO); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_CUBE_MAP_POSITIVE_X, null, 0); gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
@@ -603,6 +699,37 @@ function dress() {
   }
   gl.bindVertexArray(null);
 }
+function paintSky() {
+  const n = small ? 768 : 1536, u = P.skies[sky.id].u; painted = sky;
+  if (!texS) {
+    texS = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texS); gl.texStorage2D(gl.TEXTURE_2D, floor(Math.log2(n)) + 1, gl.RGBA8, n, n);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, skyFBO ||= gl.createFramebuffer()); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texS, 0);
+  gl.viewport(0, 0, n, n); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.useProgram(P.skies[sky.id].p);
+  gl.uniform3f(u.uSeed, 11.3, 4.7, 23.9); gl.uniform1f(u.uSpan, sky.map[0]); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texS); gl.generateMipmap(gl.TEXTURE_2D);
+}
+// Low orbit, the whole globe and the moon look in three directions, up to 45 degrees apart. One fixed star direction cannot be seen from all of them,
+// so with a phenomenon the starry sky as a whole turns a little less than the camera, and the phenomenon keeps its place among the stars.
+function heavens(at) {
+  if (!sky) { gl.uniformMatrix3fv(at, false, [1,0,0,0,1,0,0,0,1]); return; }
+  const {eye, lens: [X, T]} = cam, tall = clamp((1.15 - W/H)/.6, 0, 1), spots = SKIES.at.wide.map((a, i) => a.map((v, j) => mix(v + (sky.shift?.[i]?.[j] || 0), SKIES.at.tall[i][j], tall)));
+  const pitch = Math.asin(1/mix(1.36, 1.46, tall)) - Math.atan(mix(.2, .16, tall)*T); // as in camera()
+  const views = [[[0, sin(pitch), -cos(pitch)], 0, 0], [[0, 0, -1], mix(.42, .1, tall), mix(0, .1, tall)], [norm([2.3, -1.3, -11.4]), mix(.46, .1, tall), mix(.34, .03, tall)]]; // the last one as in moon.js
+  const [low, whole, moon] = views.map(([F, x, y], i) => { const R = norm(cross(F, [0, 1, 0])), U = cross(R, F), [px, py] = spots[i]; return [norm([0,1,2].map(j => F[j] + R[j]*(px - x)*X + U[j]*(py - y)*T)), U]; });
+  const far = ease(clamp((Math.hypot(...eye) - 5.5)/6, 0, 1)), blend = (a, b, t) => a.map((v, i) => norm([0,1,2].map(j => mix(v[j], b[i][j], t))));
+  const basis = ([d, up]) => { const x = norm(cross(d, up)); return [...x, ...cross(x, d), ...d]; }, b = basis(blend(blend(low, whole, cam.s), moon, far)), k = mix(mix(spots[0][2], spots[1][2], cam.s), spots[2][2], far)*T*(sky.size || 1);
+  skyAt = b.map((v, i) => i < 6 ? v*k : v);
+  gl.uniformMatrix3fv(at, false, mul3(basis(low), [b[0], b[3], b[6], b[1], b[4], b[7], b[2], b[5], b[8]]));
+}
+function phenomenon() {
+  if (!sky) return;
+  const u = use(P.phen), [turn, flat, hole] = sky.tilt; gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.CULL_FACE);
+  unit(0, gl.TEXTURE_2D, texS, u.tS); gl.uniformMatrix3fv(u.uAt, false, skyAt); gl.uniform4fv(u.uSkyMap, sky.map); gl.uniform4f(u.uTilt, cos(turn), sin(turn), flat, hole);
+  gl.uniform4fv(u.uFriend, sky.friend || [0, 0, 0, 0]); gl.uniform4f(u.uGem, ...(sky.gem || [0, 0, 0]), sky.glow || 1); gl.uniform1f(u.uT, time);
+  gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.disable(gl.BLEND);
+}
 function swing() { // scrolling away also orbits the planet, so rings are seen from a better side
   if (world.tilt && cam.s !== swung) { M = mul3(turnTo(world.pole, world.tilt, cam.s - swung), M); swung = cam.s; }
 }
@@ -614,7 +741,7 @@ function garnish() { // rings, rocks and a small moon, drawn over the air; depth
     u = use(P.rock); gl.uniformMatrix3fv(u.uBelt, false, basis); gl.uniform1f(u.uT, time); gl.disable(gl.BLEND); gl.depthMask(true);
     if (belt) { gl.uniform4f(u.uMoon, 0, 0, 0, 0); gl.bindVertexArray(rocks.vao); gl.drawElementsInstanced(gl.TRIANGLES, rocks.n, gl.UNSIGNED_INT, 0, rocks.count); }
     if (moon) {
-      const a = time*.012, at = [0,1,2].map(i => mix(moon.hero[i], moon.globe[i], cam.s)), p = app(rot([0, 1, 0], a), at);
+      const a = time*.012, aside = sky && world.id !== 'sun', from = aside ? [-.95, 1.22, .3] : moon.hero, to = aside && moon.globe[0] > 0 ? [-1, 1.02, .3] : moon.globe, at = [0,1,2].map(i => mix(from[i], to[i], cam.s)), p = app(rot([0, 1, 0], a), at);
       gl.uniform4f(u.uMoon, p[0]*min(1, W/H/1.6), p[1], p[2], mix(...moon.r, cam.s)); gl.uniform3fv(u.uRockC, moon.rgb ||= [1, 3, 5].map(i => (parseInt(moon.colour.slice(i, i+2), 16)/255)**2.2));
       gl.bindVertexArray(rocks.ball.vao); gl.drawElements(gl.TRIANGLES, rocks.ball.n, gl.UNSIGNED_INT, 0);
     }
@@ -688,7 +815,7 @@ function draw() {
   const cl = rot([.1, .99, 0], time * .0035);
   gl.bindFramebuffer(gl.FRAMEBUFFER, ms.f); gl.viewport(0, 0, W, H); gl.depthMask(true); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
-  let u = use(P.sky); unit(0, gl.TEXTURE_CUBE_MAP, texN || texD, u.tN); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  let u = use(P.sky); unit(0, gl.TEXTURE_CUBE_MAP, texN || texD, u.tN); heavens(u.uTurn); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); phenomenon();
   gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
   u = use(world.kind === undefined ? P.planet : P.surf); cubes(u); if (u.uT) { gl.uniform1f(u.uT, time); gl.uniform1f(u.uFlash, calm.matches ? 0 : 1); } gl.uniform1f(u.uShell, 0); gl.uniformMatrix3fv(u.uCl, false, cl); gl.frontFace(gl.CCW); gl.bindVertexArray(mesh.vao); gl.drawElements(gl.TRIANGLES, mesh.n, gl.UNSIGNED_INT, 0);
   u = use(P.tower); cubes(u); gl.uniform1f(u.uOver, 0); gl.disable(gl.CULL_FACE); gl.bindVertexArray(towers.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 30, towers.n);
@@ -782,13 +909,14 @@ const pause = document.getElementById('pause'), other = document.getElementById(
 const showPause = () => { pause.textContent = running ? 'Pause' : 'Play'; };
 pause.addEventListener('click', () => { running = !running; showPause(); wake(); });
 // every kind of world comes up once before any returns, and never twice in a row
-let bag = [];
+let bag = [], lastSky = null; // the same phenomenon does not return directly either
 const another = () => {
+  lastSky = sky || lastSky;
   if (!bag.length) { bag = [...WORLDS]; for (let i = bag.length - 1; i > 0; i--) { const j = floor(Math.random()*(i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; } if (bag.at(-1) === world) bag.unshift(bag.pop()); }
   let next = bag.pop(); if (next === world) next = bag.pop() || WORLDS[1];
-  for (;;) { const s = 1 + floor(Math.random()*999998); if (WORLDS.of(s) === next) return s; }
+  for (;;) { const s = 1 + floor(Math.random()*999998); if (WORLDS.of(s) !== next) continue; const k = SKIES.of(s, next); if (k && k === lastSky) continue; lastSky = k || lastSky; return s; }
 };
-other.addEventListener('click', () => { const s = another(); start(s); try { const u = new URL(location.href); u.searchParams.delete('type'); u.searchParams.set('seed', s); history.replaceState(null, '', u); } catch {} });
+other.addEventListener('click', () => { const s = another(); start(s); try { const u = new URL(location.href); u.searchParams.delete('type'); u.searchParams.delete('sky'); u.searchParams.set('seed', s); history.replaceState(null, '', u); } catch {} });
 calm.addEventListener('change', () => { running = !calm.matches; showPause(); wake(); });
 document.getElementById('controls').hidden = false; showPause(); onScroll();
 // text paints first, the planet follows

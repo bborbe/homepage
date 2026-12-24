@@ -21,6 +21,7 @@ const ramp = (...stops) => stops.flatMap(s => c(s)); // six stops, low ground (o
    halo         band standing on the horizon: kind 0 loops of fire, 1 aurora, 2 electric shell; tall; pole and wide = the ring it closes to from afar; dim = darker behind the title
    beam         light through both poles: long, wide
    spots        storms (aurora: the third is the mountain; desert: crater and canyon): [x, y, z as seen from low orbit, size]; eye = the first is a great storm that no city may cover
+   skies        which phenomena may stand in its sky: [] none, left out = all
    u            shader settings, see the comments in world() below */
 const earth = {
   id: 'earth', name: 'Earthlike world', accent: '#ffb866', link: '#8fd0ff', clouds: [7, 4], land: [.008, .11],
@@ -45,24 +46,24 @@ const world = w => ({...earth, ...w, u: {
   ...earth.u, uVeil: .3, ...w.u}});
 
 return [earth,
-world({id: 'ice', name: 'Ice world', accent: '#a9e6ff', link: '#a9e6ff', kind: 4, clouds: [3, 2], land: [.0, .2],
+world({id: 'ice', name: 'Ice world', accent: '#a9e6ff', link: '#a9e6ff', kind: 4, skies: ['blackhole', 'jet', 'galaxy', 'nebula'], clouds: [3, 2], land: [.0, .2],
   u: {...lamps('#ffd9a0', '#d8f4ff', '#7fd4ff'),
     uVeil: .12, uForm: [3.6, 0, 1, 0], uBump: 4.2, uSunK: 1.2, uMode: [0, .14, 0, .25], uRise: [2.3, .04],
     uPal: ramp('#0e3450', '#2f688e', '#6a9fc0', '#a6cade', '#dcecf5', '#ffffff'),
     uGlow: [...c('#063a6c', .1), ...c('#1c86c4', .1), ...c('#8fe8ff', .05)], uFill: c('#86b6d4', .95), uDusk: [.75, .62, .7], uDay: [.93, .98, 1],
-    uStar: [.85, .94, 1], uNebula: 1, uNeb: [...c('#0a2238'), ...c('#1c547f'), ...c('#8cc4ea')], uNebForm: [2.6, .47, .9, .8],
+    uStar: [.85, .94, 1], uNebula: .8, uNeb: [...c('#0a2238'), ...c('#1c547f'), ...c('#8cc4ea')], uNebForm: [2.6, .47, .9, .8],
     uTau: [.05, .06, .09], uSc: [.075, .15, .28], uAir: [.008, .024, .046], uHr: .0145,
     uCloud: [.66, .2], uCloudNight: [.12, .19, .25], uWall: c('#7f9db5', .8), uHaze: [.07, .17, .28], uRim: [.1, .2, .3]}}),
-world({id: 'lava', name: 'Lava world', shade: '34,6,3', accent: '#ffc09a', link: '#ffb27a', kind: 1, clouds: [3, 2], land: [.012, .2], pole: [.1, -.3, .95], tilt: [-.3, .85, .43],
+world({id: 'lava', name: 'Lava world', shade: '34,6,3', accent: '#ffc09a', link: '#ffb27a', kind: 1, skies: [], clouds: [3, 2], land: [.012, .2], pole: [.1, -.3, .95], tilt: [-.3, .85, .43],
   rocks: {n: 46, r0: 1.45, r1: 2.7, thick: .26, size: .03},
   u: {...lamps('#bfeaff', '#ffffff', '#ff7a30'), uRoad: c('#ff5a18', .5),
     uCracks: [.75, .66, 1, .4], uNebDark: 1, uGlowCap: [5, 2], uForm: [2.2, .0062, 1.05, 0], uBump: 4, uSunK: 1.5, uVeil: .12, uMode: [0, .5, 0, .1], uRise: [3.2, -.05],
     uPal: ramp('#080505', '#171010', '#2b201d', '#46362f', '#6b554a', '#94796a'),
     uGlow: [...c('#ff2400', 1.4), ...c('#ff5208', 3), ...c('#ffc050', 2.6)], uBeat: [.5, 0], uFill: c('#b0522c', .42), uDusk: [1, .25, .05], uDay: [1, .72, .52],
-    uStar: [1, .62, .32], uNebula: 1, uNeb: [...c('#2a0703'), ...c('#a02606'), ...c('#ff7e2e')], uNebForm: [2.2, .53, 1.1, 1.4],
+    uStar: [1, .62, .32], uNebula: .8, uNeb: [...c('#2a0703'), ...c('#a02606'), ...c('#ff7e2e')], uNebForm: [2.2, .53, 1.1, 1.4],
     uTau: [.03, .12, .3], uSc: [.36, .06, .012], uAir: [.07, .0105, .0022], uHr: .015, uMie: .006,
     uCloud: [.62, .4], uCloudDay: c('#6b5148'), uCloudNight: [.05, .014, .006], uWall: c('#3a2a28'), uHaze: [.24, .045, .01], uRim: [.35, .08, .02], uRockC: c('#5a4038')}}),
-world({id: 'gas', name: 'Gas giant', shade: '18,10,6', accent: '#ffc58a', link: '#ffc58a', kind: 3, floats: true, eye: true, clouds: [0, 0], pole: [.42, .9, -.12], tilt: [.42, .85, .32],
+world({id: 'gas', name: 'Gas giant', shade: '18,10,6', accent: '#ffc58a', link: '#ffc58a', kind: 3, floats: true, eye: true, skies: ['blackhole', 'galaxy', 'nebula', 'wormhole'], clouds: [0, 0], pole: [.42, .9, -.12], tilt: [.42, .85, .32],
   moon: {hero: [.80, 1.36, .40], globe: [-.62, -.36, 1.35], r: [.085, .1], colour: '#b08a68'}, spots: [[.16, .4, .9, .17], [-.36, .5, .78, .045], [.42, -.02, .9, .04]],
   u: {...lamps('#ffe2b4', '#ffffff', '#ffc070'), uLift: .014,
     uForm: [1, 1, 1, 2.6], uBump: 1, uSunK: 1.2, uVeil: .15, uMode: [1, .12, 0, 0], uPal: ramp('#7c3a1a', '#ab6236', '#cfa27c', '#f1ebe0', '#c3c8cc', '#8b949e'),
@@ -70,7 +71,7 @@ world({id: 'gas', name: 'Gas giant', shade: '18,10,6', accent: '#ffc58a', link: 
     uStar: [1, .86, .66], uNebula: 1, uNeb: [...c('#0c0b10'), ...c('#3a332f'), ...c('#c09468')], uNebForm: [1.7, .56, 1, .3],
     uTau: [.03, .07, .14], uSc: [.16, .105, .06], uAir: [.03, .016, .007], uHr: .012,
     uWall: c('#8a7460'), uHaze: [.14, .08, .035], uRim: [.25, .15, .08], uRockC: c('#b08a68')}}),
-world({id: 'ringed', name: 'Ringed giant', shade: '16,11,6', accent: '#f5d98c', link: '#f5d98c', kind: 3, floats: true, clouds: [0, 0], pole: [-.46, -.22, .86], tilt: [-.44, .78, .42],
+world({id: 'ringed', name: 'Ringed giant', shade: '16,11,6', accent: '#f5d98c', link: '#f5d98c', kind: 3, floats: true, skies: ['galaxy', 'nebula'], clouds: [0, 0], pole: [-.46, -.22, .86], tilt: [-.44, .78, .42],
   ring: {r0: 1.32, r1: 2.25, rag: 0, k: .8, near: .22, stops: ['#6e5f4c', '#c9b48e', '#f3e3c0', '#a8937a']}, rocks: {n: 26, r0: 2.35, r1: 2.9, thick: .2, size: .026},
   u: {...lamps('#ffe9b8', '#ffffff', '#ffd27a'), uLift: .014,
     uForm: [1.25, .8, .45, 0], uBump: 1.2, uSunK: 1.15, uVeil: .15, uMode: [1, .1, 0, 0], uPal: ramp('#8f6a3c', '#bd9560', '#dbbd88', '#ecd8ae', '#f7ebcd', '#d9c49a'),
@@ -78,7 +79,7 @@ world({id: 'ringed', name: 'Ringed giant', shade: '16,11,6', accent: '#f5d98c', 
     uStar: [1, .9, .7], uNebula: 1, uNeb: [...c('#08080d'), ...c('#2c2723'), ...c('#8d7650')], uNebForm: [1.6, .6, 1, .1],
     uTau: [.03, .06, .12], uSc: [.17, .13, .065], uAir: [.032, .022, .009], uHr: .012,
     uWall: c('#9a8a6a'), uHaze: [.14, .1, .04], uRim: [.26, .2, .1], uRockC: c('#7a6c5c')}}),
-world({id: 'toxic', name: 'Toxic world', accent: '#c8f55a', link: '#c8f55a', kind: 0, clouds: [3, 2],
+world({id: 'toxic', name: 'Toxic world', accent: '#c8f55a', link: '#c8f55a', kind: 0, skies: [], clouds: [3, 2],
   moon: {hero: [.78, 1.32, .42], globe: [.93, .92, .6], r: [.05, .08], colour: '#9fae6a'}, spots: [[.3, .4, .86, .5], [-.7, .1, .7, .4], [.2, -.7, .68, .4]],
   u: {...lamps('#eaff9a', '#ffffff', '#c6ff3a'),
     uGloss: .2, uStreak: 1, uMarble: [...c('#e8bc34'), .95], uForm: [2.4, .5, .7, 1.1], uBump: 3, uSunK: 1.6, uVeil: .1, uMode: [0, .5, 1, 0], uRise: [2.6, .02],
@@ -87,7 +88,7 @@ world({id: 'toxic', name: 'Toxic world', accent: '#c8f55a', link: '#c8f55a', kin
     uStar: [.88, 1, .6], uNebula: 1, uNeb: [...c('#051203'), ...c('#2f7a0c'), ...c('#a4e03a')], uNebForm: [2.1, .5, 1, .9],
     uTau: [.12, .04, .22], uSc: [.075, .3, .03], uAir: [.012, .05, .004], uHr: .017,
     uCloud: [.5, .26], uCloudForm: [1.8, 2.2, 1.9], uCloudDay: c('#c8d47a'), uCloudNight: [.03, .06, .012], uWall: c('#3c4a2a'), uHaze: [.05, .2, .02], uRim: [.1, .3, .05]}}),
-world({id: 'desert', name: 'Desert world', shade: '22,9,6', accent: '#ffb48a', link: '#ffb48a', kind: 2, clouds: [2, 1], land: [.012, .2],
+world({id: 'desert', name: 'Desert world', shade: '22,9,6', accent: '#ffb48a', link: '#ffb48a', kind: 2, skies: ['blackhole', 'wormhole', 'galaxy', 'jet'], clouds: [2, 1], land: [.012, .2],
   moon: {hero: [-.95, 1.22, .3], globe: [-1.0, 1.02, .3], r: [.04, .06], colour: '#a07860'}, spots: [[-.36, .36, .86, .15], [-.3, .06, .95, .05], [.72, .4, .57, .05]], // great crater, both ends of the canyon
   u: {...lamps('#ffd08a', '#fff2dc', '#ffa650'),
     uForm: [1.5, 0, 1, 0], uBump: 3.6, uSunK: 1.75, uVeil: .15, uMode: [0, .24, 0, 0], uRise: [2.7, .02],
@@ -95,7 +96,7 @@ world({id: 'desert', name: 'Desert world', shade: '22,9,6', accent: '#ffb48a', l
     uStar: [1, .84, .66], uNebula: 1, uNeb: [...c('#1a0e0c'), ...c('#7a4634'), ...c('#f0b090')], uNebForm: [1.8, .54, .9, .8],
     uTau: [.05, .1, .18], uSc: [.27, .135, .085], uAir: [.05, .024, .0145], uHr: .017, uMie: .006,
     uCloud: [.7, .16], uCloudForm: [2.2, 2.6, 1.6], uCloudDay: c('#f0c09a'), uCloudNight: [.16, .06, .03], uWall: c('#8a5a42'), uHaze: [.2, .09, .05], uRim: [.28, .13, .08]}}),
-world({id: 'storm', name: 'Storm world', accent: '#c9a6ff', link: '#c9a6ff', kind: 1, clouds: [5, 3], land: [.012, .2], pole: [-.1, -.3, .95], tilt: [.3, .85, .43],
+world({id: 'storm', name: 'Storm world', accent: '#c9a6ff', link: '#c9a6ff', kind: 1, skies: ['blackhole', 'galaxy', 'jet'], clouds: [5, 3], land: [.012, .2], pole: [-.1, -.3, .95], tilt: [.3, .85, .43],
   rocks: {n: 30, r0: 1.5, r1: 2.7, thick: .3, size: .028}, spots: [[.3, .4, .86, .6], [-.7, .1, .7, .5], [.2, -.7, .68, .5]],
   u: {...lamps('#8fe6ff', '#ffc2ff', '#9a6bff'),
     uCracks: [.6, .5, .8, .6], uGlowCap: [4.5, 1.6], uForm: [1.7, .0034, .85, 1.2], uBump: 3.4, uSunK: 1, uVeil: .12, uMode: [0, .45, 0, .3], uRise: [3, 0],
@@ -104,7 +105,7 @@ world({id: 'storm', name: 'Storm world', accent: '#c9a6ff', link: '#c9a6ff', kin
     uStar: [.86, .8, 1], uNebula: 1, uNeb: [...c('#0c0424'), ...c('#46179a'), ...c('#b07bff')], uNebForm: [2, .5, 1, 1],
     uTau: [.08, .12, .05], uSc: [.12, .055, .34], uAir: [.018, .008, .062], uHr: .016,
     uCloud: [.62, .3], uCloudForm: [2.2, 1.4, 3], uCloudDay: c('#5c4aa8'), uCloudNight: [.03, .02, .1], uWall: c('#3a3466'), uHaze: [.07, .035, .24], uRim: [.14, .08, .36], uRockC: c('#4a4066')}}),
-world({id: 'ocean', name: 'Ocean world', accent: '#7ff0e4', link: '#7ff0e4', kind: 0, floats: true, clouds: [7, 4],
+world({id: 'ocean', name: 'Ocean world', accent: '#7ff0e4', link: '#7ff0e4', kind: 0, floats: true, skies: ['nebula', 'galaxy', 'jet', 'wormhole'], clouds: [7, 4],
   moon: {hero: [.84, 1.3, .42], globe: [.98, .96, .5], r: [.05, .06], colour: '#7fa6bc'}, spots: [[.3, .12, .95, .62], [-.62, .55, .55, .5], [-.3, -.72, .62, .5]],
   u: {...lamps('#ffe2b0', '#ffffff', '#5ff5e2'), uLift: .006,
     uCyclone: 1, uGloss: .55, uForm: [2.3, .66, .4, 1.6], uBump: 2, uSunK: 1.15, uVeil: .35, uMode: [0, .4, 1, 1], uRise: [5, .2],
@@ -113,7 +114,7 @@ world({id: 'ocean', name: 'Ocean world', accent: '#7ff0e4', link: '#7ff0e4', kin
     uStar: [.94, 1, .98], uNebula: 1, uNeb: [...c('#021222'), ...c('#0a4a78'), ...c('#6fdcff')], uNebForm: [1.8, .57, 1, .4],
     uTau: [.09, .035, .06], uSc: [.02, .19, .30], uAir: [.002, .03, .04], uHr: .015,
     uCloud: [.42, .5], uCloudForm: [1.6, 2.6, 2.8], uCloudNight: [.16, .25, .26], uWall: c('#4f7f88', .6), uHaze: [.015, .15, .2], uRim: [.05, .24, .3]}}),
-world({id: 'shattered', name: 'Shattered world', shade: '15,10,6', accent: '#ffcf87', link: '#ffcf87', kind: 1, clouds: [0, 0], land: [.012, .2], pole: [-.5, -.2, .84], tilt: [-.42, .84, .34],
+world({id: 'shattered', name: 'Shattered world', shade: '15,10,6', accent: '#ffcf87', link: '#ffcf87', kind: 1, skies: [], clouds: [0, 0], land: [.012, .2], pole: [-.5, -.2, .84], tilt: [-.42, .84, .34],
   ring: {r0: 1.46, r1: 1.86, rag: 1, k: .75, near: .4, stops: ['#3c2f24', '#8d7356', '#e6c99a', '#5a4636']}, rocks: {n: 190, r0: 1.2, r1: 2.5, thick: .22, size: .034},
   u: {...lamps('#ffd99a', '#fff4dc', '#ffb040'),
     uCracks: [.5, .42, .8, .4], uGlowCap: [4, 2], uForm: [2, .005, 1.3, 0], uBump: 5, uSunK: 2, uVeil: .1, uEmber: .45, uMode: [0, .5, 0, 0], uRise: [2.6, -.02],
@@ -166,3 +167,27 @@ window.WORLDS.of = seed => {
 };
 // overall brightness, the same for every world; a light theme can change these
 window.WORLDS.look = {exposure: [1.1, .62], u: {uSkyK: 1, uGlowK: 1, uBloom: .34}}; // exposure in low orbit and from afar; sky, glowing things, bloom
+
+/* Things far away in the sky. The seed picks one, or none, on its own; a world can refuse some of them (`skies`).
+   kind         picture in SKYBAKE
+   size         1 = as large as SKIES.at says; shift = moves [low orbit, globe, moon] by [x, y, size]
+   map          half width of the picture in units of the object, speed of the flow in the disc, speed of turning, pulse along the beam
+   tilt         angle, flatness of the disc, radius without flow
+   glow         brightness
+   friend       second copy: x, y, scale, brightness; gem = x, y, strength of a twinkling star */
+window.SKIES = [
+  {id: 'none'},
+  {id: 'blackhole', name: 'black hole', kind: 1, size: .165, glow: .75, map: [4.4, .5, 0, 0], tilt: [.36, .22, 1.15]},
+  {id: 'wormhole', name: 'wormhole', kind: 2, size: .17, glow: .8, map: [3.6, 0, .03, 0], tilt: [.5, .86, 0]},
+  {id: 'nebula', name: 'nebula', kind: 3, size: .21, glow: .75, map: [3.6, 0, 0, 0], tilt: [0, 1, 0], gem: [-.35, 1.05, .2]},
+  {id: 'galaxy', name: 'galaxy', kind: 4, size: .27, glow: .55, map: [3.4, 0, .008, 0], tilt: [.62, .46, 0], friend: [1.05, -1.25, .16, .8]},
+  {id: 'jet', name: 'cosmic jet', kind: 5, size: .17, glow: .55, map: [5, .45, 0, .22], tilt: [.45, .36, .2]},
+  {id: 'clouds', name: 'dust clouds', kind: 6, size: .26, glow: .8, map: [3.4, 0, 0, 0], tilt: [0, 1, 0], gem: [.55, .2, .12]},
+];
+// where a phenomenon stands on the screen, -1 to 1, and its size: in low orbit, beside the whole globe, above the moon
+window.SKIES.at = {wide: [[.74, .52, 1], [.84, .76, .8], [.82, .7, .72]], tall: [[.5, .35, .36], [.62, .8, .55], [-.56, -.3, .36]]};
+window.SKIES.of = (seed, world) => {
+  if (seed === 1862) return null;
+  const open = window.SKIES.filter(k => k.kind && (!world.skies || world.skies.includes(k.id))), roll = n => { n = Math.imul(n ^ 0x5f356495 ^ n >>> 14, 0x6c8e9cf5); n = Math.imul(n ^ n >>> 13, 0x2545f491); return ((n ^ n >>> 16) >>> 0) / 4294967296; };
+  return open.length && roll(seed) < .78 ? open[Math.floor(roll(seed + 7919) * open.length)] : null; // about half of all planets, since some worlds take none
+};

@@ -53,11 +53,12 @@ h1{font-size:clamp(42px,7.7vw,132px);line-height:.98;letter-spacing:-.035em;marg
 .links a:hover{color:var(--lamp);padding-left:10px}
 .guide{position:relative;max-width:330px;text-shadow:0 0 14px #020610,0 0 5px #020610}
 .guide::before{content:"";position:absolute;z-index:-1;inset:-50px -70px;background:radial-gradient(closest-side,rgba(3,7,16,.8),rgba(3,7,16,.6) 55%,transparent)}
+[data-world=sun] .guide::before{background:radial-gradient(closest-side,rgba(var(--shade),.92),rgba(var(--shade),.82) 60%,transparent)}
 .guide p{margin:0 0 12px;font-size:15px;line-height:1.5;color:var(--soft)}
 #controls{display:flex;gap:10px;align-items:center}
-#world{font-size:14px;line-height:1.2;color:var(--lamp)}
+#world{font-size:14px;line-height:1.25;color:var(--lamp);padding:4px 8px;border-radius:4px;background:rgba(3,7,16,.72)}
 #controls[hidden]{display:none}
-button{font:600 15px/1 Archivo,system-ui,sans-serif;color:var(--ink);background:rgba(6,16,32,.62);border:1px solid rgba(160,205,240,.34);border-radius:6px;min-height:44px;padding:0 18px;cursor:pointer}
+button{flex:none;font:600 15px/1 Archivo,system-ui,sans-serif;color:var(--ink);background:rgba(6,16,32,.62);border:1px solid rgba(160,205,240,.34);border-radius:6px;min-height:44px;padding:0 18px;cursor:pointer}
 button:hover{border-color:var(--lamp);color:var(--lamp)}
 
 section{padding:16vh var(--pad) 8vh}
