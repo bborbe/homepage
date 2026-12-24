@@ -50,13 +50,13 @@ const world = w => ({...earth, ...w, u: {
   ...earth.u, uVeil: .3, ...w.u}});
 
 return [earth,
-world({id: 'ice', name: 'Ice world', accent: '#a9e6ff', link: '#a9e6ff', kind: 4, skies: ['blackhole', 'jet', 'galaxy', 'nebula'], clouds: [3, 2], land: [.0, .2],
+world({id: 'ice', name: 'Ice world', accent: '#a9e6ff', link: '#a9e6ff', kind: 4, form: 'crystal', skies: ['blackhole', 'jet', 'galaxy', 'nebula'], clouds: [2, 1], land: [-1, 1], sun: [.3, .22],
   u: {...lamps('#ffd9a0', '#d8f4ff', '#7fd4ff'),
-    uVeil: .12, uForm: [3.6, 0, 1, 0], uRelief: .11, uBump: 2.2, uSunK: 1.2, uMode: [0, .14, 0, .25], uRise: [2.3, .04],
-    uPal: ramp('#0e3450', '#2f688e', '#6a9fc0', '#a6cade', '#dcecf5', '#ffffff'),
-    uGlow: [...c('#063a6c', .1), ...c('#1c86c4', .1), ...c('#8fe8ff', .05)], uFill: c('#86b6d4', .95), uDusk: [.75, .62, .7], uDay: [.93, .98, 1],
+    uVeil: .12, uForm: [3.6, 0, 1, 0], uRelief: .12, uBump: 1.2, uSunK: 1.15, 
+    uPal: ramp('#0a2c4c', '#1f5c8c', '#5596c2', '#9ccbe6', '#c6dff0', '#f2f9ff'),
+    uGlow: [...c('#063a6c', .1), ...c('#1c86c4', .1), ...c('#8fe8ff', .05)], uFill: c('#7fb0dc', .85), uDusk: [.75, .62, .7], uDay: [.93, .98, 1],
     uStar: [.85, .94, 1], uNebula: .8, uNeb: [...c('#0a2238'), ...c('#1c547f'), ...c('#8cc4ea')], uNebForm: [2.6, .47, .9, .8],
-    uTau: [.05, .06, .09], uSc: [.075, .15, .28], uAir: [.008, .024, .046], uHr: .0145,
+    uTau: [.05, .06, .09], uSc: [.035, .09, .18], uAir: [.008, .024, .046], uHr: .0145,
     uCloud: [.66, .2], uCloudNight: [.12, .19, .25], uWall: c('#7f9db5', .8), uHaze: [.07, .17, .28], uRim: [.1, .2, .3]}}),
 world({id: 'lava', name: 'Lava world', shade: '34,6,3', accent: '#ffc09a', link: '#ffb27a', kind: 1, form: 'volcano', skies: [], clouds: [2, 1], land: [-1, 1], sun: [.35, .30], pole: [.1, -.3, .95], tilt: [-.3, .85, .43],
   rocks: {n: 46, r0: 1.45, r1: 2.7, thick: .26, size: .03},
