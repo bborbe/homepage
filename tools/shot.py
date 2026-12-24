@@ -33,11 +33,11 @@ from urllib.parse import urlencode
 
 from playwright.sync_api import sync_playwright
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'site')
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
-    """Static files from the repo root; /name falls back to name.html like nginx."""
+    """Static files from site/; /name falls back to name.html like nginx."""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=ROOT, **kwargs)

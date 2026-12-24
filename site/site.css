@@ -1,24 +1,3 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<title>Benjamin Borbe</title>
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Software engineer in Wiesbaden, Germany. I build tools for AI agents and games for humans.">
-<meta name="theme-color" content="#030710">
-<meta property="og:type" content="website">
-<meta property="og:title" content="Benjamin Borbe">
-<meta property="og:description" content="Software engineer in Wiesbaden, Germany.">
-<meta property="og:url" content="https://benjamin-borbe.de/">
-<meta property="og:image" content="https://benjamin-borbe.de/og.jpg">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A planet at night with glowing cities and a blue rim of atmosphere">
-<link rel="canonical" href="https://benjamin-borbe.de/">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='g' cx='36%25' cy='34%25' r='72%25'%3E%3Cstop offset='0' stop-color='%233a78b8'/%3E%3Cstop offset='.6' stop-color='%23183a63'/%3E%3Cstop offset='1' stop-color='%2309121f'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='32' cy='32' r='29' fill='none' stroke='%235fbcff' stroke-opacity='.45' stroke-width='5'/%3E%3Ccircle cx='32' cy='32' r='25' fill='url(%23g)'/%3E%3Ccircle cx='32' cy='32' r='25' fill='none' stroke='%235fbcff' stroke-width='2.5'/%3E%3Ccircle cx='24' cy='26' r='2' fill='%23ffb866'/%3E%3Ccircle cx='38' cy='36' r='1.6' fill='%23ffb866'/%3E%3Ccircle cx='30' cy='42' r='1.3' fill='%23ffb866'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="fonts.css">
-<link rel="stylesheet" href="moon.css">
-<style>
 :root{color-scheme:dark;--shade:3,7,16;--space:#030710;--ink:#eef5fb;--soft:#b3c5d6;--sky:#8fd0ff;--lamp:#ffb866;--line:rgba(160,205,240,.2);--pad:clamp(20px,4.4vw,72px)}
 *{box-sizing:border-box;min-width:0}
 html{background:var(--space)}
@@ -99,69 +78,7 @@ footer a:hover{color:var(--lamp)}
 }
 @media(max-height:620px){.hero{gap:14vh}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
-</head>
-<body>
-<div class="sky">
-  <canvas id="planet" aria-hidden="true"></canvas>
-  <a id="city" hidden tabindex="-1" aria-hidden="true"><i><b></b><span></span></i></a>
-</div>
-<main>
-  <div class="hero">
-    <header>
-      <h1>Benjamin Borbe</h1>
-      <p class="role">Software engineer in Wiesbaden, Germany.<br>
-      <b>I build tools for AI agents and games for humans.</b></p>
-    </header>
-    <div class="foot">
-      <ul class="links">
-        <li><a href="https://github.com/bborbe"><b>GitHub</b><span>code and projects</span></a></li>
-        <li><a href="https://www.linkedin.com/in/benjamin-borbe-12198a14/"><b>LinkedIn</b><span>work</span></a></li>
-        <li><a href="https://500px.com/p/ben"><b>500px</b><span>photography</span></a></li>
-        <li><a href="https://bborbe.github.io/games/"><b>Games</b><span>play in the browser</span></a></li>
-      </ul>
-      <div class="guide">
-        <p>Every named city is one of my GitHub repositories. Drag to turn the planet, click a city to visit.</p>
-        <div id="controls" hidden><button type="button" id="other">New planet</button><button type="button" id="pause">Pause</button><span id="world" role="status"></span></div>
-      </div>
-    </div>
-  </div>
-  <section>
-    <div>
-      <h2>Open source</h2>
-      <p class="lead">Go, Kubernetes, and tools that help people and AI agents work together.</p>
-      <ul class="rows">
-        <li><a href="https://github.com/bborbe/agent"><h3>agent</h3><p>Kafka events start Kubernetes jobs that run AI agents.</p></a></li>
-        <li><a href="https://github.com/bborbe/dark-factory"><h3>dark-factory</h3><p>Prompts go in, commits come out, each one run in its own Docker container.</p></a></li>
-        <li><a href="https://github.com/bborbe/claude-supervisor"><h3>claude-supervisor</h3><p>One manager session keeps many Claude Code workers going.</p></a></li>
-        <li><a href="https://github.com/bborbe/kafka-log-verify"><h3>kafka-log-verify</h3><p>Checks Kafka log segments and repairs single-byte corruption.</p></a></li>
-        <li><a href="https://github.com/bborbe/git-rest"><h3>git-rest</h3><p>Read and write files in a Git repository over a small REST API.</p></a></li>
-      </ul>
-    </div>
-  </section>
-  <section>
-    <div>
-      <h2>Browser games</h2>
-      <p class="lead">Nine of them, for fun. No install, no account.</p>
-      <ul class="rows">
-        <li><a href="https://bborbe.github.io/driftline/"><h3>Driftline</h3><p>A 3D time-trial racer built with three.js and WebGPU.</p></a></li>
-        <li><a href="https://bborbe.github.io/echo-sky-run/"><h3>Echo Sky Run</h3><p>A pixel platformer: leave a ghost of yourself in mid-air, then jump on it.</p></a></li>
-      </ul>
-      <p class="more">Or a classic: <a href="https://bborbe.github.io/snake/">Snake</a>, <a href="https://bborbe.github.io/pacman/">Pac-Man</a>, <a href="https://bborbe.github.io/tetrics/">Tetris</a>, <a href="https://bborbe.github.io/breakout/">Breakout</a>, <a href="https://bborbe.github.io/space-invaders/">Space Invaders</a>, <a href="https://bborbe.github.io/minesweeper/">Minesweeper</a> and <a href="https://bborbe.github.io/sudoku/">Sudoku</a>.</p>
-    </div>
-  </section>
-</main>
-<footer><a href="/impressum">Impressum</a></footer>
-<!-- same text as impressum.html, which is what the server sends for /impressum: change both -->
-<div id="impressum" role="main" lang="de" hidden>
-  <h1 tabindex="-1">Impressum</h1>
-  <p>Benjamin Borbe</p>
-  <p><a class="mail" href="mailto:benjamin.borbe@gmail.com">benjamin.borbe@gmail.com</a></p>
-  <p><a class="back" href="/">Zurück zum Planeten</a></p>
-</div>
-<script src="repos.js"></script>
-<script src="worlds.js"></script>
-<script src="moon.js"></script>
-<script src="planet.js"></script>
-</body>
-</html>
+
+/* 404.html */
+.home{color:var(--sky);display:inline-block;padding:10px 0}
+.home:hover{color:var(--lamp)}

@@ -34,7 +34,6 @@ async function graft() {
   const parts = [...doc.querySelectorAll('.sky,body>main,body>footer')];
   if (!parts.some(e => e.querySelector('#planet'))) return;
   homeTitle = doc.title;
-  document.head.append(...[...doc.querySelectorAll('head style')].map(e => document.adoptNode(e)));
   document.body.prepend(...parts.map(e => document.adoptNode(e)));
   rest(true);
   for (const {attributes: {src}} of doc.scripts) if (src && !src.value.includes('moon.js')) {
