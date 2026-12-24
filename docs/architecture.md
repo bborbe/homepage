@@ -23,7 +23,6 @@ GitHub ──────────────┘             └→ list in 
 | `site/worlds.js` | 15 kinds of world and six sky phenomena as data: palettes and settings |
 | `site/forms/*.js` | One file per form: what places look like on a kind of world, and what they do to its ground |
 | `site/moon.js` | The moon, the flight there, and the address `/impressum` |
-| `site/theme.js` | System, Light or Dark: the choice, its storage, and `data-theme` before the first paint |
 | `site/site.css`, `moon.css`, `fonts.css` | Look of the page, of the Impressum, and the font (Archivo, two files in `site/fonts/`) |
 
 So a new link is a change in `index.html`, another set of repositories is a change in `cities.json`, and neither needs a look at a shader. `make check` fails if `planet.js`, `worlds.js`, `moon.js`, `arcs.js` or a form mentions GitHub or the account name.
@@ -106,39 +105,9 @@ Density falls exponentially with height. The planet's shadow is a cylinder with 
 
 It is not physically exact, but it runs in one pass over the screen. The colours of the air are just numbers in `worlds.js`, which is how lava worlds get a red rim.
 
-## Light and dark
-
-Two art directions for the same planet. A change of theme moves nothing and bakes nothing: ground, places, camera and scroll position stay, only colours and uniforms change.
-
-| Step | Where |
-|---|---|
-| Choose: the saved choice, else the system | `theme.js`, a small script in the head that blocks on purpose, so it is done before the first paint. The Content-Security-Policy allows no inline script |
-| Tell | `<html data-theme="light">` and the event `theme` on `document` |
-| Colour the page | `site.css`: every colour is written as `var(--day,LIGHT) var(--night,DARK)`. Of these two switches one is empty and hides its colour. Without JavaScript a media query sets them |
-| Light the planet | `tune()` in `planet.js` puts the settings of a world together: `u` of the world, then `look.dark.u` or `look.light.u` for all worlds, then `light.u` of the world |
-| Fade | The browser: `document.startViewTransition`. Nobody else has to know. Without it, or with reduced motion, it is a cut |
-
-What is different by day, in shaders with `uNoon` = 1:
-
-- **Sun:** `noon` in `worlds.js` says where it stands, seen from the camera: behind the visitor's right shoulder in low orbit, upper left from afar. At night it rises behind the horizon.
-- **Sky:** `heaven(v)` in `NOON` mixes three colours by the angle above the edge of the planet, warm at the edge. `seen()` in `worlds.js` turns the tone curve round, so the hex values there are what the screen shows.
-- **Air:** instead of adding light, `air()` lets far things take the colour of the sky, blue first (`uMist`). It cannot get brighter than the sky, however thick the air is.
-- **Shade** is lit by the whole sky (`uSkylight`), lamps are off, and there is no bloom.
-- **Towers** get stone, dark panes and real shadows: `city.js` draws the same boxes once more, laid flat on the ground away from the sun. A stencil makes every part of the ground dark only once.
-- **Links** are drawn in ink instead of light, in the colours of the label.
-- **Halos** become veils of colour, or an aurora would add light to a sky that is already bright.
-- **The name stays free.** What floats high above the ground dissolves before it gets behind it (`faded()` in `NOON`). A moon in the ring that would touch the name or the theme switch is left out (`away()` in `moonlet.js`).
-
-Two worlds have no day, so they are printed on paper instead (`uAtlas`):
-
-- **The galaxy** (1) is a page of a star atlas. `CLOUD` collects pigment instead of light, and `exp(-ink)` is what the paper keeps. Suns get engraved rays, stars are dots of ink, and the sky shows its grid.
-- **The star** (2) is an engraving in two colours (`uPlate`). Lines run round the ball, swell where it is darker and cross in the spots. How many there are depends on the size of a pixel, so they stay equally fine near and far.
-
-Every world has its own `light` in `worlds.js`: sun, sky, haze, colours of text and links. Give two worlds clearly different skies, the test compares them.
-
 ## Things in the sky
 
-A black hole, a wormhole, a nebula, a galaxy, a cosmic jet or dust clouds can stand behind a planet. They are the list `SKIES` in `worlds.js`. A world names the ones it accepts in `skies`: `[]` means none, nothing written means all. Seed 1862 never has one; `?sky=NAME` forces one, `?sky=none` removes it. Those with `light: false` are left out in the light theme.
+A black hole, a wormhole, a nebula, a galaxy, a cosmic jet or dust clouds can stand behind a planet. They are the list `SKIES` in `worlds.js`. A world names the ones it accepts in `skies`: `[]` means none, nothing written means all. Seed 1862 never has one; `?sky=NAME` forces one, `?sky=none` removes it.
 
 `SKYBAKE` paints the phenomenon once into a square texture and `PHENF` draws that as one rectangle at infinity. The light around the black hole is really ray-marched, but only while painting. Discs seem to stream because two shifted copies fade into each other; galaxy and wormhole simply turn.
 
@@ -199,7 +168,6 @@ Good to know:
 - In low orbit the sun stands on the horizon and what you see is lit by `uFill` from the upper left. `sun: [aside, rise]` in the world lifts the sun, which gives daylight.
 - `kit.copies(shape, sizes, rows, rowSizes)` makes one instanced draw call and deletes it with the planet. Things drawn in `solid` stand in front of the air: call `air()` from `kit.AIR` to give them some.
 - `kit.turned(d)` turns a direction from the space of the planet into that of the camera.
-- `kit.light` is true in the light theme, and shaders have `uNoon`. Put `kit.NOON` in front to use `heaven()`; `kit.AIR` brings it along.
 - `kit.use(program)` sets camera, sun and all settings of the world. Set only what is your own.
 - Look at the hero view, the whole globe (scroll down) and 390x844, in colour and in grey.
 
@@ -305,15 +273,13 @@ One frame takes 4 to 12 ms at 2880×1720 on an M5 Max, measured in low orbit in 
 | Plates, gates, beams of light | `forms/node.js` |
 | Camera, horizon, sun | `camera()` in `planet.js` |
 | Turning speed | `spin` of the world, or .011 radians per second in `tick()` |
-| Exposure | `look` in `worlds.js` |
-| Light theme | Page: the top of `site.css`. All worlds: `look.light` in `worlds.js`. One world: its `light` there |
+| Exposure | `uExp` at the end of `draw()` |
 | Flight time | `THERE` and `HOME` in `moon.js` |
 | Landing place and the view there | `B`, `lean`, `dip`, `low`, `end` in `camera()` in `moon.js` |
 
 ## Pitfalls
 
 - **Misspelt uniforms fail silently.** Everything in `u` of a world is handed to each shader that has a uniform of that name.
-- **`light.u` must not touch what is baked** (`uForm`, `uBump`, `uRelief`, `uNeb` ...). It would only show after the next bake, so the planet would depend on when the theme was changed. The browser test compares the two.
 - **Glow is squared several times in `SURF`.** Multiplying it before that burns out to white; `uGlowCap` limits the result. Look at the storm world with animation on.
 - **`pow()` of a negative number is undefined in GLSL.** Use `sq()`.
 - **`data-world` reads `earth-galaxy`** when there is a phenomenon, so CSS for one world needs `[data-world^=earth]`.
@@ -336,6 +302,4 @@ A black canvas throws no error. The test therefore copies the planet to 48×30 p
 
 GitHub's runners have no GPU, so the CPU draws there and a frame takes about a second. For that case the worlds are drawn small and without animation, and the animated flight runs with drawing switched off. The moon itself is still drawn there once, after the cut that `prefers-reduced-motion` gets.
 
-axe-core cannot judge text on top of a planet. `readable()` does: it makes the text invisible, takes a picture, and compares the colour of the text with every single pixel behind it. It runs in the light theme on every world, without a GPU only on Earth, the storm world and the star. The dark theme is not measured: single stars behind the title are brighter than 4.5:1 allows.
-
-Not covered by the automatic test: Safari, Firefox, real phones, frame rates, the text on the labels, and the contrast in the dark theme.
+Not covered by the automatic test: Safari, Firefox, real phones, frame rates, the text on the labels, and the contrast of text on top of the planet. axe-core cannot judge the last one.

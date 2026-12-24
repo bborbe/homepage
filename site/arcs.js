@@ -18,7 +18,7 @@ const HUES = {
   storm: {out: '#74f0e0', in: '#ffbe6b'},
 };
 // what the label must never cover
-const TEXT = '#theme,h1,.role,.links,.guide,main section>div,footer a';
+const TEXT = 'h1,.role,.links,.guide,main section>div,footer a';
 const SEG = 64, GROW = .55, FADE = .4, STAY = 7.5, REST = .8; // points per arc, then seconds
 
 // How a link runs and what it looks like. A form can bring its own `path`, `look` and `width`, see forms/ and docs/architecture.md
@@ -52,16 +52,15 @@ vec3 path(float t){vec3 a=iA.xyz,b=iB.xyz;
 void main(){float t=at=aP.x;e=aP.y;kind=floor(iA.w);rank=fract(iA.w)*2.;slot=floor(iB.w);ph=fract(iB.w);len=distance(iA.xyz,iB.xyz);
  vec4 p=uVP*vec4(path(t),1),q=uVP*vec4(path(t+.01),1);vec2 k=normalize((q.xy/q.w-p.xy/p.w)*uRes+1e-5);
  p.xy+=vec2(-k.y,k.x)/uRes*2.*e*uPx*(kind>1.5?mix(kind>2.5?13.:7.,3.2,uRing):4.5*uWide)*mix(1.,.55+.25*rank,uRest)*p.w;gl_Position=p;}`;
-const FRAG = (HEAD, CAM, NOON, look) => HEAD + CAM + NOON + `
+const FRAG = (HEAD, look) => HEAD + `
 in float at,e;flat in float kind,slot,ph,len,rank;out vec4 o; // at: along the arc, can leave 0 to 1 a little at the edges
 uniform float uT,uFlow,uGain,uInk,uRest,uRing;uniform vec4 uSlot[2];uniform vec3 uHue[2]; // slot: age, strength, how crowded, seconds to grow
-vec3 tint(int i){return mix(uHue[i],uHue[i]*uHue[i],uInk*.75*(1.-uNoon));} // by day only a deep colour stays a colour; those of the light theme are deep already
+vec3 tint(int i){return mix(uHue[i],uHue[i]*uHue[i],uInk*.75);} // by day only a deep colour stays a colour
 ` + look + `
 void main(){vec4 s=uSlot[int(slot)];s.y*=mix(1.,mix(.2,.72,rank),uRest*(1.-uInk*.25));float t=clamp(at,0.,1.),line=exp(-e*e*13.),soft=exp(-e*e*2.6)*(1.-e*e);
  if(kind>1.5){ // the end of an arc lights up when the arc arrives
   float up=kind>2.5?1.:smoothstep(.75,1.4,s.x/s.w);vec3 c=kind>2.5?mix(tint(1),vec3(1),.55):tint(int(ph*2.));
   float b=(line*.9+soft*.35)*mix(pow(1.-t,kind>2.5?1.6:1.3),1.,uRing)*up*s.y*(kind>2.5?.6:mix(1.,.5,s.z));
-  if(uNoon>.5){b=min(b*1.6,1.)*(1.-faded());o=vec4(tint(kind>2.5?1:int(ph*2.))*b,b);return;}
   o=vec4(c*b*1.7*uGain,b*mix(.55,.9,uInk));return;}
  float g=clamp(s.x/s.w-ph*.25*s.z,0.,1.);g=1.-(1.-g)*(1.-g)*(1.-g);if(t>g)discard;
  float q=kind<.5?t:1.-t; // 0 where the light starts, 1 where it arrives: always from the user to the used
@@ -69,12 +68,11 @@ void main(){vec4 s=uSlot[int(slot)];s.y*=mix(1.,mix(.2,.72,rank),uRest*(1.-uInk*
  float near=mix(1.,smoothstep(0.,.3,t),s.z*.8),tip=exp(-(g-t)*26.)*(1.-g)*1.5;
  float base=mix(.16,mix(.62,.9,q*q),1.-s.z*.72);
  float v=s.y*near;vec4 c=look(tint(int(kind)),q,e,ph,len,head,base+tip,s.z);
- if(uNoon>.5){float a=clamp(c.a*v*1.7,0.,.95)*(1.-faded());o=vec4(mix(tint(int(kind)),vec3(1),min(head,1.)*.6)*a,a);return;} // drawn in ink, a white spark runs along it
  // premultiplied: the arc darkens what is behind it a little, or it would vanish over snow and clouds
  o=vec4(c.rgb*v*uGain,c.a*v);}`;
 
 window.ARCS = kit => {
-  const {gl, canvas, calm, stage, HEAD, CAM, NOON, program, attrib, unit, use, project, at, wake} = kit;
+  const {gl, canvas, calm, stage, HEAD, CAM, program, attrib, unit, use, project, at, wake} = kit;
   const label = document.getElementById('caption'), card = label.firstElementChild, root = document.documentElement;
   const {min, max, abs, floor} = Math, linear = h => [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16)/255)**2.2);
   const tell = (what, detail) => document.dispatchEvent(new CustomEvent('planet:' + what, {detail}));
@@ -91,22 +89,26 @@ window.ARCS = kit => {
   } catch (e) { console.error('No arcs: their shader failed.', e); }
 
   function dress() { // the links of this kind of world
-    style = {...ARC, ...stage.links}; const {path, ends, look} = style; q = programs[path + ends + look] ||= program(VERT(HEAD, CAM, path, ends), FRAG(HEAD, CAM, NOON, look));
+    style = {...ARC, ...stage.links}; const {path, ends, look} = style; q = programs[path + ends + look] ||= program(VERT(HEAD, CAM, path, ends), FRAG(HEAD, look));
   }
   function light(place) { // fill the free slot; kinds: 0 uses, 1 used by, 2 beacon, 3 beacon of the place itself
     slots[current].on = false; current ^= 1;
-    const stand = p => p.d.map(x => x*(1 + stage.foot(p) - (stage.world.u.uLift || 0))); // longer than 1 if the place floats above the ground
-    const s = slots[current], data = s.data = [], a = place?.d && stand(place); s.age = s.power = 0; s.on = !!place; if (!place) return;
-    const ends = [...place.links.map(p => [p, 0]), ...place.linkedBy.map(p => [p, 1])].filter(([p]) => p.d); // never an arc to nowhere
-    const best = new Set([...ends].sort(([p], [r]) => r.size - p.size).slice(0, 5)); // the strongest few stay visible while nobody asks
+    const s = slots[current]; s.age = s.power = 0; s.on = !!place; s.data = []; s.place = place; if (!place) return;
+    s.ends = [...place.links.map(p => [p, 0]), ...place.linkedBy.map(p => [p, 1])].filter(([p]) => p.d); // never an arc to nowhere
+    s.best = new Set([...s.ends].sort(([p], [r]) => r.size - p.size).slice(0, 5)); // the strongest few stay visible while nobody asks
+    s.crowd = min(max((s.ends.length - 12)/70, 0), 1); fill(s); send();
+  }
+  function fill(s) { // where everything stands at the moment
+    const {place, ends, best} = s, slot = slots.indexOf(s), data = s.data = []; if (!place?.d) return;
+    const stand = p => p.d.map(x => x*(1 + stage.foot(p) - (stage.world.u.uLift || 0))), a = stand(place); // longer than 1 if the place floats above the ground
     ends.forEach((end, i) => {
       const [p, kind] = end, rank = best.has(end) ? .49 : 0;
       const spread = (i*.618034) % 1; // golden ratio: neighbours in the list get very different heights and phases
-      const b = stand(p); data.push(...a, kind + rank, ...b, current + .001 + spread*.998, ...b, 2 + rank, ...(p.tip || b), current + .25 + kind*.5);
+      const b = stand(p); data.push(...a, kind + rank, ...b, slot + .001 + spread*.998, ...b, 2 + rank, ...(p.tip || b), slot + .25 + kind*.5);
     });
-    data.push(...a, 3.49, ...(place.tip || a), current + .5); s.crowd = min(max((ends.length - 12)/70, 0), 1);
-    gl.bindBuffer(gl.ARRAY_BUFFER, lines); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([...slots[0].data, ...slots[1].data]), gl.DYNAMIC_DRAW);
+    data.push(...a, 3.49, ...(place.tip || a), slot + .5);
   }
+  function send() { gl.bindBuffer(gl.ARRAY_BUFFER, lines); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([...slots[0].data, ...slots[1].data]), gl.DYNAMIC_DRAW); }
   function glow(dt) { // true while something still grows or fades
     const still = by === 'tour' ? 1 : 0; let busy = abs(resting - still) > .002; resting = calm.matches ? still : resting + max(-dt/.3, min(dt/.8, still - resting));
     for (const s of slots) {
@@ -118,10 +120,11 @@ window.ARCS = kit => {
   }
   function draw(time) {
     const n = (slots[0].data.length + slots[1].data.length)/8; if (!q || !n || slots.every(s => s.power < .002)) return;
+    if (stage.moves) { slots.filter(s => s.data.length).forEach(fill); send(); } // the links go with the pieces
     gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    const u = use(q), {cam, texA, view: {light}} = stage; unit(0, gl.TEXTURE_CUBE_MAP, texA, u.tA);
+    const u = use(q), {cam, texA} = stage; unit(0, gl.TEXTURE_CUBE_MAP, texA, u.tA);
     gl.uniform2f(u.uRes, canvas.width, canvas.height); gl.uniform1f(u.uPx, canvas.width/canvas.clientWidth); gl.uniform1f(u.uWide, style.width); gl.uniform1f(u.uBeacon, style.beacon); gl.uniform1f(u.uRest, resting);
-    gl.uniform1f(u.uT, time); gl.uniform1f(u.uFlow, time ? 1 : 0); gl.uniform1f(u.uGain, light ? 1 : 1.15 + cam.s*.75); gl.uniform1f(u.uInk, light ? 1 : cam.s*style.day); gl.uniform1f(u.uRing, style.ring); // the globe is exposed darker, and seen by day
+    gl.uniform1f(u.uT, time); gl.uniform1f(u.uFlow, time ? 1 : 0); gl.uniform1f(u.uGain, 1.15 + cam.s*.75); gl.uniform1f(u.uInk, cam.s*style.day); gl.uniform1f(u.uRing, style.ring); // the globe is exposed darker, and seen by day
     gl.uniform4fv(u['uSlot[0]'], slots.flatMap(s => [s.age, s.power, s.crowd, GROW])); gl.uniform3fv(u['uHue[0]'], hue);
     gl.bindVertexArray(vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, (SEG + 1)*2, n);
   }
@@ -218,11 +221,10 @@ window.ARCS = kit => {
     draw, step, place, hide,
     get shown() { return shown; }, get why() { return by; },
     get held() { return !!shown && by !== 'tour'; }, // the planet stands still for whoever is looking at something
-    tint() { const h = stage.view.hues || HUES[stage.world.id] || HUES.any; hue = [...linear(h.out), ...linear(h.in)]; root.style.setProperty('--arc-out', h.out); root.style.setProperty('--arc-in', h.in); },
     reset() { // a new planet: `order` starts with the place to show first
       hot = asked = own = turning = null; shown = null; by = ''; over = false; recent = []; rest = 0; slots.forEach(s => { s.on = false; s.power = 0; s.data = []; }); hide();
       try { dress(); } catch (e) { console.error('No links: their shader failed.', e); q = null; }
-      this.tint();
+      const h = stage.world.hues || HUES[stage.world.id] || HUES.any; hue = [...linear(h.out), ...linear(h.in)]; root.style.setProperty('--arc-out', h.out); root.style.setProperty('--arc-in', h.in);
       const {first, tour, places} = stage, linked = [...places].sort((a, b) => b.linkedBy.length - a.linkedBy.length).filter((p, i, all) => p.linkedBy.length > max(1, all[0].linkedBy.length*.05)); // no odd small ones
       queue = [...new Set([first, ...tour, ...linked])].filter(p => p?.d); if (!queue.length) queue = places.filter(p => p.d);
       kept = kept && find(kept.name) || null; if (kept) aim(kept, 'always');
