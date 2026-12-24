@@ -55,12 +55,14 @@ void main(){q=aP;vec3 D=normalize(iA.xyz),T=normalize(cross(vec3(.02,1.,.01),D))
  float near=distance(at,uEye);thin=smoothstep(.30,.5,near)*smoothstep(3.6,2.6,length(uEye)); // open where the visitor is, gone from afar
  w=at+(X*aP.x*1.5+Y*aP.y)*iB.z;gl_Position=uVP*vec4(w,1);if(thin<=0.)gl_Position=vec4(2,2,2,1);}`;
 const CLOUD_F = HEAD + NOISE + CAM + LIT + `in vec2 q;in vec3 w;flat in vec4 id;in float thin;out vec4 o;uniform vec3 uFill,uGlow[3],uCloudDay;uniform vec4 uStrike;uniform float uT,uGlowK,uSunK;
-float lump(vec2 p){vec3 z=TW*vec3(p*1.3+id.z*9.,id.z*60.+uT*.05);return abs(vn(z)*2.-1.)*.6+abs(vn(TW*z*2.2)*2.-1.)*.28+abs(vn(TW*(TW*z)*4.8)*2.-1.)*.15;}
-void main(){float r=dot(q,q);if(r>1.)discard;float n=lump(q),n2=lump(q+vec2(-.14,.18)),k=smoothstep(.1,.85,1.-r+(n-.4)*1.1)*smoothstep(1.,.6,r);vec3 U=normalize(w),v=normalize(w-uEye);
- float light=clamp(.45+(n-n2)*1.8+q.y*.4-q.x*.15,0.,1.4),back=pow(max(dot(v,uSun),0.),4.),flash=uStrike.w*exp(-pow(distance(U,uStrike.xyz)*7.,2.));
+vec3 at(vec2 p){return TW*vec3(p*1.3+id.z*9.,id.z*60.+uT*.05);}
+float lump(vec3 z){return abs(vn(z)*2.-1.)*.6+abs(vn(TW*z*2.2)*2.-1.)*.28;}
+void main(){float r=dot(q,q);if(r>1.)discard;vec3 z=at(q);float n=lump(z),k=smoothstep(.1,.85,1.-r+(n-.33)*1.1)*smoothstep(1.,.6,r)*thin;if(k<.02)discard; // most of a puff is empty
+ float n2=lump(at(q+vec2(-.14,.18)));n+=abs(vn(TW*(TW*z)*4.8)*2.-1.)*.15;vec3 U=normalize(w),v=normalize(w-uEye);
+ float light=clamp(.45+(n-.07-n2)*1.8+q.y*.4-q.x*.15,0.,1.4),back=pow(max(dot(v,uSun),0.),4.),flash=uStrike.w*exp(-pow(distance(U,uStrike.xyz)*7.,2.));
  vec3 c=uCloudDay*(uFill*(.06+.55*light)+sunTint(dot(U,uSun)+.1)*uSunK*(back*(1.2-k)+.12*light));
  c+=(uGlow[1]*.16*(.6+.4*sin(uT*.7+id.z*30.))+uGlow[2]*flash*.9)*smoothstep(.75,.2,n)*exp(-dot(id.xy,id.xy)*260.)*smoothstep(.4,-.7,q.y+(n-.5))*uGlowK; // lit from inside, below
- o=vec4(c,k*.82*thin);}`;
+ o=vec4(c,k*.82);}`;
 
 /* ---------- lightning ---------- */
 // a bolt runs from the cloud to the tip; a branch leaves it on the way and ends in the air
@@ -102,7 +104,7 @@ function build(places, rnd) {
     }
   }
   targets.forEach((p, i) => {
-    const wide = .035 + .06*p.size; for (let j = 0, n = Math.round((7 + 12*p.size)*(small ? .6 : 1)); j < n; j++) { const a = rnd()*2*PI, r = wide*rnd()**.6; puffs.push(...p.d, wide, cos(a)*r, sin(a)*r, .022 + .03*rnd(), rnd()); }
+    const wide = .035 + .06*p.size; for (let j = 0, n = Math.round((6 + 7*p.size)*(small ? .6 : 1)); j < n; j++) { const a = rnd()*2*PI, r = wide*rnd()**.6; puffs.push(...p.d, wide, cos(a)*r, sin(a)*r, .026 + .032*rnd(), rnd()); }
     for (let j = 0; j < 5; j++) rays.push(...p.d, tall(p), j ? .15 + .62*rnd() : 0, rnd(), p.size, i);
   });
   columns = copies(prism, [4, 3], rows, [4, 4]); clouds = copies([-1, -1, 1, -1, -1, 1, 1, 1], [2], puffs, [4, 4]); bolts = copies(strip, [2], rays, [4, 4]);

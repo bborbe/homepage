@@ -37,7 +37,7 @@ void main(){vec3 D=normalize(d);vec4 a=texture(tA,D),b=texture(tB,D);float px=le
   c+=g*uLamp*b.r*b.r*(.6+m.w)*1.5*uGlowK; // the light under the caps
   float k2=b.b*b.b;c+=(uGlow[0]*b.b+uGlow[1]*k2)*(.7+.3*sin(uT*.9+f*30.))*uGlowK;
   c+=uGlow[1]*.3*exp(-h*90.)*uGlowK;} // the shore is lit by the pool
- if(pool>0.){float depth=clamp(-h*6.,0.,1.);vec4 q=bubbles(D*150.,uT),q2=bubbles(D*420.+9.,uT*1.4);float near=1.-smoothstep(.25,1.,px*150.),near2=1.-smoothstep(.25,1.,px*420.);
+ if(pool>0.){float depth=clamp(-h*6.,0.,1.);float near=1.-smoothstep(.25,1.,px*150.),near2=1.-smoothstep(.25,1.,px*420.);vec4 q=near>0.?bubbles(D*150.,uT):vec4(0),q2=near2>0.?bubbles(D*420.+9.,uT*1.4):vec4(0);
   vec4 r=nd(D*90.+vec3(0,uT*.12,0))-vec4(0,0,0,.5),r2=nd(D*230.-uT*.2);vec3 s=r.xyz*.10+r2.xyz*.05+q.xyz*near*.8+q2.xyz*near2*.5;vec3 N=normalize(N0-uM*(s-D*dot(s,D)));
   vec3 z=D*20.+(vec3(vn(D*31.+uT*.02),vn(D*31.+9.),vn(D*31.+19.-uT*.02))-.5)*2.6;float swirl=abs(vn(z)*2.-1.)*.7+abs(vn(z*2.7)*2.-1.)*.35,F=.03+.97*pow(1.-max(dot(N,V),0.),5.),e=max(dot(N,normalize(uSun+V)),0.);
   vec3 body=mix(uGlow[1]*.75,uGlow[0]*.5,smoothstep(0.,.5,depth+swirl*.35))*(.2+.8*smoothstep(.75,.05,swirl))*uGlowK;body*=1.+(q.w*near+q2.w*near2*.6)*.9;
