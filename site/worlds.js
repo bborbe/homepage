@@ -4,6 +4,8 @@ window.WORLDS = (() => {
 'use strict';
 // colours are written as sRGB hex and stored as linear light, k scales the brightness
 const c = (hex, k = 1) => [1, 3, 5].map(i => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2 * k);
+// the other way round: light that the tone curve in planet.js turns into exactly this colour, for skies by day
+const seen = (...hexes) => hexes.flatMap(h => c(h)).map(y => { const a = 2.43*y - 2.51, b = .59*y - .03; return (-b - Math.sqrt(b*b - .56*a*y)) / (2*a); });
 const ramp = (...stops) => stops.flatMap(s => c(s)); // six stops, low ground (or first band) to high ground
 
 /* Fields
@@ -28,9 +30,12 @@ const ramp = (...stops) => stops.flatMap(s => c(s)); // six stops, low ground (o
    sun          turns the sun in low orbit: to the right, and up from the horizon, in radians
    skies        which phenomena may stand in its sky: [] none, left out = all
    home         what the world is called in the text of the page, if it is no planet
-   u            shader settings, see the comments in world() below */
+   u            shader settings, see the comments in world() below
+   light        the same world in the light theme: accent, link, shade, hues, noon and whatever in `u` differs by day. Nothing that is baked (uForm, uBump, uRelief,
+                uCracks, uCloudForm, uNeb...), or a change of theme would need a new planet. `look.light` has what all worlds share */
 const earth = {
   id: 'earth', name: 'Earthlike world', accent: '#ffb866', link: '#8fd0ff', clouds: [7, 4], land: [.008, .11], form: 'city',
+  light: {u: {uWall: c('#d6cdbf'), uWin: c('#3f6480'), uCloud: [.5, .34], uCirrus: .5}},
   u: {
     uDusk: [1, .34, .1], uDay: [1, .95, .88], uStar: [1, .93, .82], uNebula: 0,
     uHr: .0125, uTau: [.026, .07, .15], uSc: [.022, .095, .33], uAir: [.0016, .0125, .036], uMie: .0085, uVeil: 1,
@@ -40,7 +45,7 @@ const earth = {
   },
 };
 const lamps = (win, win2, base, k = 1) => ({uWin: c(win, k), uWin2: c(win2, k), uBase: c(base, k), uRoad: c(base, .42 * k), uPulse: c(win2, k), uCloudLamp: c(base), uLamp: c(base, k), uLamp2: c(win, k)});
-const world = w => ({...earth, ...w, u: {
+const world = w => ({...earth, light: {}, ...w, u: {
   // uFill lights the night side, uVeil is how much air glow stays over the disc (1 = all), uNeb* the smoke behind the planet,
   // uBeat: slow pulse of the glow, lightning; uGlowCap: brightest glow, how much finer cracks are close up; uCloud: threshold (higher = fewer clouds), opacity; uCyclone: spiral storms, uStreak: marbled streaks instead of clouds, uMarble: their colour and strength on the ground
   // uRelief: height of the ground in planet radii (half of it above the sea); uBump: how steep the light sees it, 1 = as steep as it is
@@ -52,7 +57,17 @@ const world = w => ({...earth, ...w, u: {
   uMode: [0, .3, 0, 0], uRise: [2.6, .1], uSea: [...c('#04121c'), ...c('#0b3a4a')], uGlow: [0,0,0, 0,0,0, 0,0,0], uBeat: [0, 0], uSunK: 1.9, uSelf: 0, uPeak: 0, uEmber: 0, uCracks: [.6, .5, 1, 0], uNebDark: .8, uGlowCap: [6, 1.6], uGloss: 1, uMarble: [0, 0, 0, 0], uRockC: [.2, .16, .13],
   ...earth.u, uVeil: .3, ...w.u}});
 
-return [earth,
+// What the two themes do to every world. exposure: in low orbit and from afar; noon: where the sun stands then, seen from the camera (right, up, towards it)
+// uSkyK, uGlowK, uBloom: strength of the sky, of glowing things, of bloom
+// uNoon: 1 = day; uAbove: the sky at the edge of the planet, above it, overhead; uCirrus: thin clouds in it; uSkylight: its light in the shade; uMist: how fast far things take its colour
+const look = {
+  dark: {exposure: [1.1, .62], u: {uNoon: 0, uSkyK: 1, uGlowK: 1, uBloom: .34, uAbove: [0, 0, 0, 0, 0, 0, 0, 0, 0], uSkylight: [0, 0, 0], uMist: [0, 0, 0], uCirrus: 0, uAtlas: 0}},
+  light: {exposure: [1, 1], noon: [[.6, .02, .7], [-.72, .42, .55]], accent: '#8f3f00', link: '#0b4f8a', shade: '234,241,246', hues: {out: '#0a5a9c', in: '#9a3d00'},
+    u: {uNoon: 1, uSkyK: 1, uGlowK: .3, uBloom: 0, uAbove: seen('#f4eee2', '#d3e4ef', '#9cc6e6'), uSkylight: [.3, .38, .47], uMist: [.03, .052, .1], uCirrus: .5, uAtlas: 0,
+      uCloudNight: [.42, .5, .6], uCloudLamp: [0, 0, 0], uHaze: [.5, .62, .72], uRim: [0, 0, 0]}},
+};
+
+return Object.assign([earth,
 world({id: 'ice', name: 'Ice world', accent: '#a9e6ff', link: '#a9e6ff', kind: 4, form: 'crystal', skies: ['blackhole', 'jet', 'galaxy', 'nebula'], clouds: [2, 1], land: [-1, 1], sun: [.3, .22],
   u: {...lamps('#ffd9a0', '#d8f4ff', '#7fd4ff'),
     uVeil: .12, uForm: [3.6, 0, 1, 0], uRelief: .12, uBump: 1.2, uSunK: 1.15, 
@@ -117,6 +132,8 @@ world({id: 'storm', name: 'Storm world', accent: '#c9a6ff', link: '#c9a6ff', kin
     uCloud: [.62, .3], uCloudForm: [2.2, 1.4, 3], uCloudDay: c('#9a92b4'), uCloudNight: [.03, .02, .1], uWall: c('#3a3466'), uHaze: [.07, .035, .24], uRim: [.14, .08, .36], uRockC: c('#4a4066')}}),
 world({id: 'ocean', name: 'Ocean world', accent: '#7ff0e4', link: '#7ff0e4', kind: 6, form: 'island', floats: true, skies: ['nebula', 'galaxy', 'jet', 'wormhole'], clouds: [5, 3], sun: [.1, .6],
   moon: {hero: [.84, 1.3, .42], globe: [.98, .96, .5], r: [.05, .06], colour: '#7fa6bc'}, spots: [[-.62, .55, .55, .5], [.3, -.62, .55, .62], [-.3, -.72, .62, .5]],
+  light: {accent: '#00616b', link: '#00616b', shade: '231,243,243', hues: {out: '#8a1f9c', in: '#9a4300'}, noon: [[.62, .3, .6], [-.62, .5, .6]],
+    u: {uFill: c('#b9dcec', 1.15), uSunK: 2.9, uDusk: [1, .72, .56], uPal: ramp('#e6cf9c', '#829a50', '#42763f', '#234c30', '#64564c', '#a89c8c'), uSea: [...c('#04497a'), ...c('#1fc4b4')], uAbove: seen('#f8f3e2', '#cfe9ee', '#86c6e2'), uCloudDay: [1.1, 1.08, 1.02], uCloud: [.7, .62], uCirrus: .35}},
   u: {...lamps('#ffe2b0', '#ffffff', '#5ff5e2'), uLamp: c('#ffb45e'),
     uCyclone: 0, uForm: [1, 0, 0, 0], uRelief: .2, uBump: .78, uSunK: 2.2, uVeil: .45,
     uPal: ramp('#dcbd84', '#8fae5a', '#3f7a3a', '#1c4a2c', '#5a5048', '#a89c8c'), uSea: [...c('#032a4c'), ...c('#17a39c')],
@@ -169,6 +186,9 @@ world({id: 'energy', name: 'Energy world', shade: '2,7,18', accent: '#9adfff', l
     uWall: c('#16283e'), uHaze: [.02, .13, .3], uRim: [.06, .3, .6], uRockC: c('#33455c')}}),
 // no planet at all: forms/star.js draws it and has the meaning of these settings
 world({id: 'galaxy', name: 'Galaxy', form: 'star', home: 'galaxy', accent: '#ffcf9a', link: '#9fc8ff', shade: '4,5,16', skies: [],
+  // no daylight reaches a galaxy: its light theme is a star atlas, painted and printed on paper. uPigment: how much red, green and blue a wash takes away: old stars, young stars, gas, dust
+  light: {accent: '#93340a', link: '#1d3f8f', shade: '243,236,222', hues: {out: '#1d3f8f', in: '#8f2a08'},
+    u: {uAtlas: 1, uAbove: seen('#f4eddf', '#f2ead9', '#ece2cd'), uPigment: [.05, .34, 1.25, 1.45, .85, .16, .2, 1.4, .8, .8, 1.05, 1.2], uOrbit: c('#2a3350'), uFill: [.5, .5, .52]}},
   u: {uStar: [0, 0, 0], uNebula: 0,
     uOld: c('#ffb877'), uYoung: c('#6f9dff'), uGas: c('#ff4f8f'), uCore: c('#ffd29a'), uSmoke: c('#b98a6a'), uOrbit: c('#7f9fd0', .22), uFill: c('#4a6ea8', .5),
     uTint: ramp('#ff9d5c', '#ffe0b8', '#dfe9ff', '#84a9ff'), // stars, old to young
@@ -177,16 +197,13 @@ world({id: 'galaxy', name: 'Galaxy', form: 'star', home: 'galaxy', accent: '#ffc
       '#7c4526', '#d09a68', '#f4e2c8', '#123a8c', '#3f86d8', '#a8e0ff', '#8a5a5c', '#dba98c', '#fbe6c6', // gas: striped, blue, pale
       '#1d5f88', '#8cc6e4', '#f6fcff', '#2a2826', '#7c756c', '#c9c0b2', '#4a1a0e', '#b25a34', '#eab088', // ice, grey rock, red rock
       '#04234c', '#2f7a3c', '#e8dcb4', '#0c0808', '#e03c06', '#ffc860', '#17301c', '#5f8a34', '#d8dc7a')}}), // sea and land, embers, moss
-];
+], {look});
 })();
 // Every seed belongs to one kind. The default planet, 1862, is the Earthlike one.
 window.WORLDS.of = seed => {
   const mix = n => { n = Math.imul(n ^ n >>> 15, 0x2c1b3c6d); n = Math.imul(n ^ n >>> 12, 0x297a2d39); return (n ^ n >>> 15) >>> 0; };
   const n = window.WORLDS.length; return window.WORLDS[(mix(seed) % n - mix(1862) % n + n) % n];
 };
-// overall brightness, the same for every world; a light theme can change these
-window.WORLDS.look = {exposure: [1.1, .62], u: {uSkyK: 1, uGlowK: 1, uBloom: .34}}; // exposure in low orbit and from afar; sky, glowing things, bloom
-
 /* Things far away in the sky. The seed picks one, or none, on its own; a world can refuse some of them (`skies`).
    kind         picture in SKYBAKE
    size         1 = as large as SKIES.at says; shift = moves [low orbit, globe, moon] by [x, y, size]

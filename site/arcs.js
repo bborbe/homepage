@@ -18,7 +18,7 @@ const HUES = {
   storm: {out: '#74f0e0', in: '#ffbe6b'},
 };
 // what the label must never cover
-const TEXT = 'h1,.role,.links,.guide,main section>div,footer a';
+const TEXT = '#theme,h1,.role,.links,.guide,main section>div,footer a';
 const SEG = 64, GROW = .55, FADE = .4, STAY = 7.5, REST = .8; // points per arc, then seconds
 
 // How a link runs and what it looks like. A form can bring its own `path`, `look` and `width`, see forms/ and docs/architecture.md
@@ -53,13 +53,14 @@ void main(){float t=at=aP.x;e=aP.y;kind=floor(iA.w);rank=fract(iA.w)*2.;slot=flo
  p.xy+=vec2(-k.y,k.x)/uRes*2.*e*uPx*(kind>1.5?mix(kind>2.5?13.:7.,3.2,uRing):4.5*uWide)*mix(1.,.55+.25*rank,uRest)*p.w;gl_Position=p;}`;
 const FRAG = (HEAD, look) => HEAD + `
 in float at,e;flat in float kind,slot,ph,len,rank;out vec4 o; // at: along the arc, can leave 0 to 1 a little at the edges
-uniform float uT,uFlow,uGain,uInk,uRest,uRing;uniform vec4 uSlot[2];uniform vec3 uHue[2]; // slot: age, strength, how crowded, seconds to grow
-vec3 tint(int i){return mix(uHue[i],uHue[i]*uHue[i],uInk*.75);} // by day only a deep colour stays a colour
+uniform float uT,uFlow,uGain,uInk,uRest,uRing;uniform vec4 uSlot[2];uniform vec3 uHue[2];uniform float uNoon; // slot: age, strength, how crowded, seconds to grow
+vec3 tint(int i){return mix(uHue[i],uHue[i]*uHue[i],uInk*.75*(1.-uNoon));} // by day only a deep colour stays a colour; those of the light theme are deep already
 ` + look + `
 void main(){vec4 s=uSlot[int(slot)];s.y*=mix(1.,mix(.2,.72,rank),uRest*(1.-uInk*.25));float t=clamp(at,0.,1.),line=exp(-e*e*13.),soft=exp(-e*e*2.6)*(1.-e*e);
  if(kind>1.5){ // the end of an arc lights up when the arc arrives
   float up=kind>2.5?1.:smoothstep(.75,1.4,s.x/s.w);vec3 c=kind>2.5?mix(tint(1),vec3(1),.55):tint(int(ph*2.));
   float b=(line*.9+soft*.35)*mix(pow(1.-t,kind>2.5?1.6:1.3),1.,uRing)*up*s.y*(kind>2.5?.6:mix(1.,.5,s.z));
+  if(uNoon>.5){b=min(b*1.6,1.);o=vec4(tint(kind>2.5?1:int(ph*2.))*b,b);return;}
   o=vec4(c*b*1.7*uGain,b*mix(.55,.9,uInk));return;}
  float g=clamp(s.x/s.w-ph*.25*s.z,0.,1.);g=1.-(1.-g)*(1.-g)*(1.-g);if(t>g)discard;
  float q=kind<.5?t:1.-t; // 0 where the light starts, 1 where it arrives: always from the user to the used
@@ -67,6 +68,7 @@ void main(){vec4 s=uSlot[int(slot)];s.y*=mix(1.,mix(.2,.72,rank),uRest*(1.-uInk*
  float near=mix(1.,smoothstep(0.,.3,t),s.z*.8),tip=exp(-(g-t)*26.)*(1.-g)*1.5;
  float base=mix(.16,mix(.62,.9,q*q),1.-s.z*.72);
  float v=s.y*near;vec4 c=look(tint(int(kind)),q,e,ph,len,head,base+tip,s.z);
+ if(uNoon>.5){float a=clamp(c.a*v*1.7,0.,.95);o=vec4(mix(tint(int(kind)),vec3(1),min(head,1.)*.6)*a,a);return;} // drawn in ink, a white spark runs along it
  // premultiplied: the arc darkens what is behind it a little, or it would vanish over snow and clouds
  o=vec4(c.rgb*v*uGain,c.a*v);}`;
 
@@ -116,9 +118,9 @@ window.ARCS = kit => {
   function draw(time) {
     const n = (slots[0].data.length + slots[1].data.length)/8; if (!q || !n || slots.every(s => s.power < .002)) return;
     gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    const u = use(q), {cam, texA} = stage; unit(0, gl.TEXTURE_CUBE_MAP, texA, u.tA);
+    const u = use(q), {cam, texA, view: {light}} = stage; unit(0, gl.TEXTURE_CUBE_MAP, texA, u.tA);
     gl.uniform2f(u.uRes, canvas.width, canvas.height); gl.uniform1f(u.uPx, canvas.width/canvas.clientWidth); gl.uniform1f(u.uWide, style.width); gl.uniform1f(u.uBeacon, style.beacon); gl.uniform1f(u.uRest, resting);
-    gl.uniform1f(u.uT, time); gl.uniform1f(u.uFlow, time ? 1 : 0); gl.uniform1f(u.uGain, 1.15 + cam.s*.75); gl.uniform1f(u.uInk, cam.s*style.day); gl.uniform1f(u.uRing, style.ring); // the globe is exposed darker, and seen by day
+    gl.uniform1f(u.uT, time); gl.uniform1f(u.uFlow, time ? 1 : 0); gl.uniform1f(u.uGain, light ? 1 : 1.15 + cam.s*.75); gl.uniform1f(u.uInk, light ? 1 : cam.s*style.day); gl.uniform1f(u.uRing, style.ring); // the globe is exposed darker, and seen by day
     gl.uniform4fv(u['uSlot[0]'], slots.flatMap(s => [s.age, s.power, s.crowd, GROW])); gl.uniform3fv(u['uHue[0]'], hue);
     gl.bindVertexArray(vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, (SEG + 1)*2, n);
   }
@@ -215,10 +217,11 @@ window.ARCS = kit => {
     draw, step, place, hide,
     get shown() { return shown; }, get why() { return by; },
     get held() { return !!shown && by !== 'tour'; }, // the planet stands still for whoever is looking at something
+    tint() { const h = stage.view.hues || HUES[stage.world.id] || HUES.any; hue = [...linear(h.out), ...linear(h.in)]; root.style.setProperty('--arc-out', h.out); root.style.setProperty('--arc-in', h.in); },
     reset() { // a new planet: `order` starts with the place to show first
       hot = asked = own = turning = null; shown = null; by = ''; over = false; recent = []; rest = 0; slots.forEach(s => { s.on = false; s.power = 0; s.data = []; }); hide();
       try { dress(); } catch (e) { console.error('No links: their shader failed.', e); q = null; }
-      const h = stage.world.hues || HUES[stage.world.id] || HUES.any; hue = [...linear(h.out), ...linear(h.in)]; root.style.setProperty('--arc-out', h.out); root.style.setProperty('--arc-in', h.in);
+      this.tint();
       const {first, tour, places} = stage, linked = [...places].sort((a, b) => b.linkedBy.length - a.linkedBy.length).filter((p, i, all) => p.linkedBy.length > max(1, all[0].linkedBy.length*.05)); // no odd small ones
       queue = [...new Set([first, ...tour, ...linked])].filter(p => p?.d); if (!queue.length) queue = places.filter(p => p.d);
       kept = kept && find(kept.name) || null; if (kept) aim(kept, 'always');

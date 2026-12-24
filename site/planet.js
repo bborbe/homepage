@@ -115,14 +115,24 @@ float lit(vec3 D,float h,vec3 L){L=normalize(L+D*max(.045-dot(D,L),0.));vec3 p=D
  return smoothstep(0.,1.,s);}
 float hollow(vec3 D,float h){return smoothstep(-.012,.006,h-high(D,4.5))*.5+smoothstep(-.03,.012,h-high(D,6.))*.5;} // darker in valleys
 `;
-const SKYF = HEAD + NOISE + CAM + `in vec2 uv;out vec4 o;uniform vec3 uR,uU,uF,uStar;uniform vec4 uLens;uniform samplerCube tN;uniform float uNebula,uSkyK,uFlare;uniform mat3 uTurn;
+// The light theme: uNoon is 1, the sun stands high, and this is the sky in direction v. uAbove: at the edge of the planet, above it, overhead
+const NOON = `uniform float uNoon;uniform vec3 uAbove[3];
+vec3 heaven(vec3 v){float d=length(uEye),a=acos(clamp(-dot(v,uEye)/d,-1.,1.))-asin(min(1./d,1.));float far=.6*smoothstep(1.5,3.2,d);
+ return mix(mix(uAbove[0],uAbove[1],max(max(smoothstep(-.02,.17,a),smoothstep(-.05,-.2,a)),far)),uAbove[2],smoothstep(.1,.62,a));} // seen from afar only a trace of the warm edge
+`;
+const SKYF = HEAD + NOISE + CAM + NOON + `in vec2 uv;out vec4 o;uniform vec3 uR,uU,uF,uStar;uniform vec4 uLens;uniform samplerCube tN;uniform float uNebula,uSkyK,uFlare,uCirrus,uAtlas;uniform mat3 uTurn;
 void main(){vec2 q=uv*2.-1.;vec3 v=normalize(uF+uR*(q.x-uLens.z)*uLens.x+uU*(q.y-uLens.w)*uLens.y);
  vec3 c=vec3(.0011,.0022,.0055),z=uTurn*v;
+ if(uNoon>.5&&uAtlas<.5){vec3 p=z*vec3(2.2,7.,2.2);float s=fbm(p+fbm(p*1.7+3.,4)*1.6,6);o=vec4(mix(heaven(v),vec3(2.6),smoothstep(.5,.85,s)*uCirrus),1);return;}
  float band=exp(-pow(dot(z,normalize(vec3(.55,.62,.5)))*3.2,2.));
  float dust=fbm(z*5.+3.,5);c+=band*dust*dust*vec3(.022,.03,.055);
  for(int k=0;k<2;k++){float f=k==0?130.:260.;vec3 p=z*f;ivec3 i=ivec3(floor(p));vec3 h=hash3(i);
   float on=step(k==0?.972:.955-band*.05,hash(i+ivec3(3,91,k)));vec3 r=fract(p)-.25-.5*h;
   c+=on*exp(-dot(r,r)*(k==0?90.:55.))*mix(vec3(1.,.8,.6),vec3(.65,.82,1.),h.x)*pow(h.y,3.)*(k==0?2.2:.7);}
+ if(uAtlas>.5){ // a printed chart: the same stars as dots of ink, and the grid of the sky, 10 by 15 degrees
+  float px=length(fwidth(z)),r=max(length(z.xz),.03),a=abs(fract(asin(clamp(z.y,-1.,1.))*5.7296+.5)-.5)/5.7296,b=abs(fract(atan(z.z,z.x)*3.8197+.5)-.5)/3.8197*r;
+  float grid=max(1.-smoothstep(0.,1.1*px,a),(1.-smoothstep(0.,1.1*px,b))*smoothstep(.1,.3,r));
+  o=vec4(heaven(v)*exp(-min(c*3.,1.6)*vec3(1.3,1.1,.8))*(1.-grid*vec3(.36,.3,.2))*(.985+.03*vn(vec3(gl_FragCoord.xy*.4,1.))),1);return;}
  float m=max(dot(v,uSun),0.);
  if(uNebula>0.){vec3 n=texture(tN,v).rgb;c=c*(1.-.6*max(n.r,max(n.g,n.b)))+n*n*uNebula;}
  if(uFlare>0.){vec3 s=normalize(cross(uSun,uU)),t=cross(s,uSun);float x=dot(v,s),y=dot(v,t);if(m>0.)c+=uStar*uFlare*(.10*exp(-abs(y)*260.-abs(x)*7.)+.05*exp(-abs(x)*260.-abs(y)*14.)+.035*exp(-abs(x-y)*160.-abs(x+y)*12.)+.035*exp(-abs(x+y)*160.-abs(x-y)*12.)+.12*exp(-length(vec2(x,y))*16.));}
@@ -137,7 +147,7 @@ float edge(float x){return abs(x)==1.?x:tan(x*.78539816);}
 void main(){float a=edge((iT.y+aP.x)/iT.w*2.-1.),b=edge((iT.z+aP.y)/iT.w*2.-1.);int f=int(iT.x);
  d=normalize(f==0?vec3(1,-b,-a):f==1?vec3(-1,-b,a):f==2?vec3(a,1,b):f==3?vec3(a,-1,-b):f==4?vec3(a,-b,1):vec3(-a,-b,-1));
  w=uM*d*(1.+RELIEF*(max(textureLod(tA,d,uLod).a,SEA)-SEA));gl_Position=uVP*vec4(w,1);}`;
-const PLF = HEAD + CAM + LIT + GROUND + `in vec3 d,w;out vec4 o;uniform samplerCube tB,tD;uniform mat3 uCl;
+const PLF = HEAD + CAM + LIT + GROUND + NOON + `uniform vec3 uSkylight;in vec3 d,w;out vec4 o;uniform samplerCube tB,tD;uniform mat3 uCl;
 float h1(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
 void main(){vec3 D=normalize(d);vec4 a=texture(tA,D),b=texture(tB,D);float den=texture(tD,D).r;
  vec3 N0=normalize(uM*D),N=normalize(uM*normalize(a.rgb*2.-1.)),V=normalize(uEye-w);
@@ -145,9 +155,11 @@ void main(){vec3 D=normalize(d);vec4 a=texture(tA,D),b=texture(tB,D);float den=t
  vec3 sea=mix(vec3(.004,.02,.055),vec3(.012,.11,.15),smoothstep(-.12,0.,h));
  vec3 grass=mix(vec3(.17,.135,.07),vec3(.035,.085,.03),smoothstep(.36,.6,b.b));
  vec3 g=mix(vec3(.21,.18,.11),grass,smoothstep(.004,.02,h));
+ if(uNoon>.5)g*=vec3(1.15,1.5,1.05);
  g=mix(g,vec3(.115,.1,.088),smoothstep(.12,.24,h+(b.a-.5)*.1));
  g=mix(g,vec3(.72,.78,.86),smoothstep(.27,.34,h+(b.a-.5)*.12+smoothstep(.62,.95,lat)*.33));
  g*=.7+.6*b.a;
+ if(uNoon>.5){g=mix(g,vec3(.29,.27,.235)*(1.-.6*b.r),smoothstep(.1,.8,den)*.85);sea*=vec3(1.4,2.,1.9);} // towns are stone, not light
  float wave=1.-land;N=normalize(mix(N,N0,wave*.9));
  vec3 alb=mix(sea,g,land),sun=sunTint(mu)*2.7;
  float cs=texture(tB,uCl*normalize(D+transpose(uM)*uSun*.02)).g;
@@ -158,6 +170,7 @@ void main(){vec3 D=normalize(d);vec4 a=texture(tA,D),b=texture(tB,D);float den=t
  if(land>0.&&mu<.3)ml*=mix(1.,lit(D,up,normalize(MOON)*uM),land);
  c+=(alb+.012)*vec3(.13,.29,.5)*(.07*dim+.5*ml*ml)*mix(1.,.45,wave);
  c+=wave*vec3(.05,.12,.22)*pow(max(dot(N0,normalize(normalize(MOON)+V)),0.),40.)*.16;
+ if(uNoon>.5){c+=alb*uSkylight*dim+wave*heaven(reflect(-V,N))*(.02+.98*pow(1.-max(dot(N,V),0.),5.))*.7;o=vec4(c,1);return;}
  float night=1.-smoothstep(-.12,.12,mu),px=length(fwidth(D))*300.;
  vec3 q=D*300.;vec3 iq=floor(q),fq=fract(q)-.5;float sp=step(.72,h1(iq+7.))*exp(-dot(fq,fq)*22.)*(1.-smoothstep(.35,1.1,px));
  float net=b.r*den*(.35+.65*smoothstep(.05,.6,den));
@@ -176,7 +189,7 @@ void main(){vec3 D=normalize(d),N=normalize(uM*D);float c=texture(tB,uCl*D).g,f=
  o=vec4(col,al*uCloud.y*smoothstep(.02,.3,V));}`;
 
 // The air between the eye and something `reach` away in direction v: light it adds, and how much of the light behind it stays (alpha)
-const AIR = `const float RA=1.13;uniform float uHr,uMie,uVeil;uniform vec3 uTau,uSc,uAir;
+const AIR = NOON + `const float RA=1.13;uniform float uHr,uMie,uVeil;uniform vec3 uTau,uSc,uAir,uMist;
 vec4 air(vec3 v,float reach,int N){
  float b=dot(uEye,v),cc=dot(uEye,uEye),D=b*b-cc+RA*RA;if(D<0.)return vec4(0,0,0,1);
  D=sqrt(D);float t0=max(-b-D,0.),t1=min(-b+D,reach),G=b*b-cc+1.;if(G>0.&&b<0.)t1=min(t1,-b-sqrt(G));if(t1<=t0)return vec4(0,0,0,1);
@@ -186,6 +199,7 @@ vec4 air(vec3 v,float reach,int N){
   float sh=mu>0.?1.:smoothstep(.985,1.03,length(p-uSun*dot(p,uSun)));
   od+=rho*ds/uHr;vec3 T=exp(-uTau*(rho/(max(mu,-.02)+.09)+od));
   sum+=rho*T*sh;mie+=exp(-max(r-1.,0.)/.006)*T*sh;glow+=rho*exp(-uTau*od)*(.35+.65*smoothstep(-.9,.1,mu));}
+ if(uNoon>.5){vec3 k=exp(-od*uMist);float a=(k.r+k.g+k.b)/3.;return vec4(heaven(v)*(1.-k),a);} // thin air is blue, much of it takes the colour of the sky
  float m=dot(v,uSun);sum*=uSc/uHr*ds*.75*(1.+m*m)*.62;
  float g=.8;mie*=ds/uHr*uMie*(1.-g*g)/pow(1.+g*g-2.*g*m,1.5);
  glow*=ds/uHr*uAir;float veil=G>0.&&b<0.?mix(1.,uVeil,smoothstep(0.,.45,sqrt(G))):1.;
@@ -297,7 +311,7 @@ void main(){vec3 d=faceDir(uv*2.-1.);
  B=vec4(f.z<0.?st:f.z,smoothstep(.3,.72,cl),f.y,uKind==3?fbm(vec3(d.x*9.,d.y*60.,d.z*9.)+q*4.,5):fbm(d*24.,6));}`;
 
 const SKIN = HEAD + CAM + LIT + GROUND + `in vec3 d,w;out vec4 o;uniform samplerCube tB,tD;uniform mat3 uCl;
-uniform vec3 uPal[6],uSea[2],uGlow[3],uFill,uLamp,uLamp2;uniform vec4 uMode;uniform vec2 uRise,uBeat,uGlowCap;uniform float uT,uFlash,uSunK,uGloss,uGlowK,uSelf;uniform vec4 uMarble;
+uniform vec3 uPal[6],uSea[2],uGlow[3],uFill,uLamp,uLamp2;uniform vec4 uMode;uniform vec2 uRise,uBeat,uGlowCap;uniform float uT,uFlash,uSunK,uGloss,uGlowK,uSelf,uNoon;uniform vec4 uMarble;uniform vec3 uSkylight;
 float h1(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
 vec3 ramp(float x){x=clamp(x,0.,1.)*5.;int i=int(min(x,4.));return mix(uPal[i],uPal[i+1],smoothstep(0.,1.,x-float(i)));}
 `;
@@ -315,6 +329,7 @@ const SURF = SKIN + `void main(){vec3 D=normalize(d);vec4 a=texture(tA,D),b=text
  float ml=max(dot(N,normalize(MOON)),0.);
  if(land>0.&&mu<.5)ml*=mix(1.,lit(D,up,normalize(MOON)*uM),land);
  c+=(g+.01)*uFill*(.1*dim+.95*ml*ml*dim)+(wet+uMode.w*.6)*uFill*pow(max(dot(N,normalize(normalize(MOON)+V)),0.),30.)*.22;
+ c+=g*uSkylight*dim;
  // cracks, veins and glowing shores
  float k=b.b*(1.-uMode.x),k2=k*k;if(uBeat.x>0.){k=pow(k,mix(uGlowCap.y,1.,smoothstep(1.4,3.,length(uEye)))); // finer lines close up
   float id=dot(D,vec3(3.1,5.3,4.1))+f*2.;k*=1.-.22*uBeat.x*(1.+sin(uT*.7+id*3.));k2=k*k;
@@ -323,7 +338,7 @@ const SURF = SKIN + `void main(){vec3 D=normalize(d);vec4 a=texture(tA,D),b=text
   vec3 gl=(uGlow[0]*(k2+k*.05)+uGlow[1]*k2*k2+uGlow[2]*k2*k2*k2*k2)*(1.+fl*.8);c+=gl/(1.+max(gl.r,max(gl.g,gl.b))/uGlowCap.x)*uGlowK;}
  else c+=uGlow[0]*k+uGlow[1]*k2;
  if(uSelf>0.){float q=b.b*.6+texture(tB,uCl*D).b*.6-.1;c+=ramp(q+f*.3)*uSelf*uGlowK*(.8+1.5*pow(1.-max(dot(N0,V),0.),3.));} // a star: two layers slide over each other
- float night=1.-smoothstep(-.12,.12,mu),px=length(fwidth(D))*300.;
+ float night=(1.-smoothstep(-.12,.12,mu))*(1.-uNoon),px=length(fwidth(D))*300.;
  vec3 q=D*300.;vec3 iq=floor(q),fq=fract(q)-.5;float sp=step(.72,h1(iq+7.))*exp(-dot(fq,fq)*22.)*(1.-smoothstep(.35,1.1,px))*(1.-uMode.x);
  vec3 am=mix(uLamp,uLamp2,den);float net=b.r*den*(.35+.65*smoothstep(.05,.6,den));
  c+=land*night*am*(net*.8+den*den*den*.2+sp*den*1.8+den*.015)+wet*night*am*den*den*.22;
@@ -380,12 +395,12 @@ void main(){vec3 q=normalize(aP),p,c;l=q;
   float a=iA.x+uT*.03/(iA.y*iA.y),s=iB.w*6.28+uT*(iB.x-.5)*.5,k=cos(s);vec3 e=normalize(iB.xyz-.5);p=(q*k+cross(e,q)*sin(s)+e*dot(e,q)*(1.-k))*iA.w;n=normalize(p);
   c=uBelt*vec3(cos(a)*iA.y,iA.z,sin(a)*iA.y);}
  w=c+p;gl_Position=uVP*vec4(w,1);}`;
-const ROCKF = HEAD + NOISE + CAM + LIT + `in vec3 w,l,n;out vec4 o;uniform vec4 uMoon;uniform vec3 uRockC,uFill,uRim,uGlow[3];uniform float uEmber;
+const ROCKF = HEAD + NOISE + CAM + LIT + NOON + `in vec3 w,l,n;out vec4 o;uniform vec4 uMoon;uniform vec3 uRockC,uFill,uRim,uGlow[3];uniform float uEmber;
 void main(){vec3 V=normalize(uEye-w),N=normalize(cross(dFdx(w),dFdy(w)));if(dot(N,V)<0.)N=-N;vec3 S=normalize(n);float f=fbm(l*3.,4);
  if(uMoon.w>0.){float e=.05;vec3 q=l*1.7;float g=ridge(q,4);N=normalize(S-.55*(vec3(ridge(q+vec3(e,0,0),4),ridge(q+vec3(0,e,0),4),ridge(q+vec3(0,0,e),4))-g)/e*.2);N=normalize(mix(S,N,smoothstep(.05,.5,dot(S,V))));}else N=normalize(N+S*.45+(hash3(ivec3(floor(l*40.)))-.5)*.12);
  float s=dot(w,uSun),sh=s>0.?1.:smoothstep(.97,1.04,length(w-uSun*s));vec3 g=uRockC*(.45+1.1*f);
  vec3 c=g*uDay*2.4*max(dot(N,uSun),0.)*sh+g*uFill*(.12+(uMoon.w>0.?1.3:.5)*max(dot(N,normalize(MOON)),0.))+uRim*pow(1.-max(dot(S,V),0.),3.)*.45*(.3+.7*sh);
- float e=(1.-smoothstep(0.,.035,abs(vn(l*2.2+9.)-.5)))*smoothstep(.5,.62,vn(l*1.3+30.));c+=uGlow[1]*e*uEmber;o=vec4(c,1);}`;
+ float e=(1.-smoothstep(0.,.035,abs(vn(l*2.2+9.)-.5)))*smoothstep(.5,.62,vn(l*1.3+30.));c+=uGlow[1]*e*uEmber;if(uNoon>.5&&uMoon.w>0.)c=heaven(-V)*.93+c*.16;o=vec4(c,1);}`; // by day a moon is as blue as the sky before it
 
 /* ---------- sky phenomena: baked once into a picture, then moved a little ---------- */
 const SKYBAKE = kind => HEAD + `#define SKY ${kind}\n` + NOISE + `in vec2 uv;out vec4 o;uniform float uSpan;
@@ -725,9 +740,14 @@ function settle() { // the planet has its opening position: fix the storms and t
   spots.fill(0); (world.spots || []).forEach((p, i) => spots.set([...back(M, norm(p.slice(0, 3))), p[3]], i*4));
   pole = world.pole ? back(M, norm(world.pole)) : null; swung = 0;
 }
+let view; // the world in the light or the dark theme: settings from worlds.js
+function tune() { // only uniforms and colours, nothing is baked again
+  const light = root.dataset.theme === 'light', look = WORLDS.look[light ? 'light' : 'dark'], own = light && world.light || {};
+  view = {...world, ...look, ...own, light}; tones = Object.entries({...world.u, ...look.u, ...own.u}).map(([k, v]) => [v.length % 3 === 0 && v.length > 3 ? k + '[0]' : k, v]);
+  for (const [name, value] of [['--lamp', view.accent], ['--sky', view.link], ['--shade', view.shade || '3,7,16'], ['--deep', light ? view.shade : '3,7,16']]) root.style.setProperty(name, value);
+}
 function dress() {
-  tones = Object.entries({...WORLDS.look.u, ...world.u}).map(([k, v]) => [v.length % 3 === 0 && v.length > 3 ? k + '[0]' : k, v]);
-  root.style.setProperty('--lamp', world.accent); root.style.setProperty('--sky', world.link); root.style.setProperty('--shade', world.shade || '3,7,16'); root.dataset.world = sky ? world.id + '-' + sky.id : world.id; // Earth with something bright in its sky needs the darker title, too
+  tune(); root.dataset.world = sky ? world.id + '-' + sky.id : world.id; // Earth with something bright in its sky needs the darker title, too
   const name = document.getElementById('world'); if (name) name.textContent = sky ? world.name + ', ' + sky.name : world.name;
   const what = document.getElementById('what'); if (what) what.textContent = world.form; // "Every island is ..."
   const rnd = random(seed ^ 0x2545f491);
@@ -847,7 +867,7 @@ function resize() {
   for (let i = 1; i < 7; i++) bloom.push(target(max(2, w >> i), max(2, h >> i)));
   const fmt = HDR ? gl.RGBA16F : gl.RGBA8, s = gl.getInternalformatParameter(gl.RENDERBUFFER, fmt, gl.SAMPLES), n = s && s.length ? min(4, s[0]) : 0;
   ms = {f: gl.createFramebuffer(), r: [gl.createRenderbuffer(), gl.createRenderbuffer()]}; gl.bindFramebuffer(gl.FRAMEBUFFER, ms.f);
-  [[fmt, gl.COLOR_ATTACHMENT0], [gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]].forEach(([f, at], i) => {
+  [[fmt, gl.COLOR_ATTACHMENT0], [gl.DEPTH24_STENCIL8, gl.DEPTH_STENCIL_ATTACHMENT]].forEach(([f, at], i) => {
     gl.bindRenderbuffer(gl.RENDERBUFFER, ms.r[i]); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, n, f, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, at, gl.RENDERBUFFER, ms.r[i]);
   });
 }
@@ -868,7 +888,7 @@ function camera(start) { // start: as if at the top of the page, whatever the vi
   for (let c = 0; c < 4; c++) { const x = c < 3 ? R[c] : e[0], y = c < 3 ? U[c] : e[1], q = c < 3 ? -F[c] : e[2]; VP.push(a*x - sx*q, b*y - sy*q, z*q + (c === 3 ? zt : 0), -q); }
   // sunrise on the limb first, then the sun swings round to light the whole globe
   const [aside, rise] = world.sun || [0, 0], az = mix(.46, .2, tall) + aside*(1 - s), el = limb + .012 + rise*(1 - s), s0 = [sin(el)*sin(az), sin(el)*cos(az), -cos(el)], k = s * 1.95, axis = norm([s0[1]*.75, -s0[0]*.35 + .82, 0.12]);
-  cam = {eye, R, U, F, VP, lens: [T*asp, T, sx, sy], sun: norm(app(rot(axis, k), s0)), s};
+  cam = {eye, R, U, F, VP, lens: [T*asp, T, sx, sy], sun: view.light ? norm([0,1,2].map(i => mix(view.noon[0][i], view.noon[1][i], s))) : norm(app(rot(axis, k), s0)), s};
   if (!start) travel?.camera(cam, asp, tall);
 }
 function setCam(u) {
@@ -880,7 +900,7 @@ const use = q => { gl.useProgram(q.p); if (q.u.uEye || q.u.uR || q.u.uVP) setCam
 function draw() {
   resize(); camera(); swing(); realm?.prepare(time);
   const cl = rot([.1, .99, 0], time * .0035);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, ms.f); gl.viewport(0, 0, W, H); gl.depthMask(true); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, ms.f); gl.viewport(0, 0, W, H); gl.depthMask(true); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
   gl.disable(gl.BLEND); let u;
   if (realm) { // sky first, since most of what follows is see-through
     gl.disable(gl.DEPTH_TEST); u = use(P.sky); unit(0, gl.TEXTURE_CUBE_MAP, texN || texD, u.tN); heavens(u.uTurn); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); realm.draw(time);
@@ -902,13 +922,13 @@ function draw() {
   travel?.draw(cam, time);
   gl.bindVertexArray(empty); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER, ms.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, scene.f); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
-  // bloom
-  u = use(P.down); let src = scene;
+  // bloom, not by day: there everything is bright
+  if (!view.light) { u = use(P.down); let src = scene;
   bloom.forEach((b, i) => { gl.bindFramebuffer(gl.FRAMEBUFFER, b.f); gl.viewport(0, 0, b.w, b.h); unit(0, gl.TEXTURE_2D, src.t, u.t); gl.uniform2f(u.px, 1/src.w, 1/src.h); gl.uniform1f(u.uFirst, i ? 0 : 1); gl.drawArrays(gl.TRIANGLES, 0, 3); src = b; });
   u = use(P.up); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
   for (let i = bloom.length - 1; i > 0; i--) { const a = bloom[i], b = bloom[i-1]; gl.bindFramebuffer(gl.FRAMEBUFFER, b.f); gl.viewport(0, 0, b.w, b.h); unit(0, gl.TEXTURE_2D, a.t, u.t); gl.uniform2f(u.px, 1/a.w, 1/a.h); gl.drawArrays(gl.TRIANGLES, 0, 3); }
-  gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H);
-  u = use(P.post); unit(0, gl.TEXTURE_2D, scene.t, u.t); unit(1, gl.TEXTURE_2D, bloom[0].t, u.b); gl.uniform1f(u.uFade, fade); gl.uniform1f(u.uExp, mix(...WORLDS.look.exposure, cam.s)); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  } gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H);
+  u = use(P.post); unit(0, gl.TEXTURE_2D, scene.t, u.t); unit(1, gl.TEXTURE_2D, bloom[0].t, u.b); gl.uniform1f(u.uFade, view.light ? 1 : fade); gl.uniform1f(u.uExp, mix(...view.exposure, cam.s)); gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 
 /* ---------- places on the screen ---------- */
@@ -983,11 +1003,11 @@ const turn = (x, y) => { if (realm) realm.turn(x, y); else M = mul3(rot([0, 1, 0
 /* ---------- input ---------- */
 let drag = null;
 // what forms/*.js get to work with
-const kit = {gl, canvas, small, calm, HEAD, NOISE, SLOPE, CAM, LIT, GROUND, AIR, program, buffer, copies, apart, unit, use, cubes, random, heightAt, norm, dot, mix, FSQ, attrib, target, empty, order, cross, clamp, rot, mul3, app, back, turned: d => app(M, d), get stage() { return stage; }, get world() { return world; }, get cam() { return cam; }, get size() { return [W, H]; }};
+const kit = {gl, canvas, small, calm, HEAD, NOISE, SLOPE, CAM, LIT, GROUND, NOON, AIR, program, buffer, copies, apart, unit, use, cubes, random, heightAt, norm, dot, mix, FSQ, attrib, target, empty, order, cross, clamp, rot, mul3, app, back, turned: d => app(M, d), get stage() { return stage; }, get world() { return world; }, get light() { return view.light; }, get cam() { return cam; }, get size() { return [W, H]; }};
 // the flight to the moon and the Impressum there, see moon.js; null leaves the plain link
 const travel = window.MOON?.({gl, canvas, calm, small, HEAD, NOISE, FACEDIR, FSQ, CAM, program, cubemap, unit, use, mesh, empty, wake});
 // what the choice of a place needs to know, always as it is right now
-const stage = {first, tour, places, facing, face, front: [.6, .69, .2], get cam() { return cam; }, get world() { return world; }, get links() { return form?.links; }, get texA() { return texA; }, get running() { return running; }, get drag() { return drag; }, get pointer() { return drag ? null : pointer; }, get away() { return !!travel?.away; }};
+const stage = {first, tour, places, facing, face, front: [.6, .69, .2], get cam() { return cam; }, get world() { return world; }, get view() { return view; }, get links() { return form?.links; }, get texA() { return texA; }, get running() { return running; }, get drag() { return drag; }, get pointer() { return drag ? null : pointer; }, get away() { return !!travel?.away; }};
 const arcs = window.ARCS?.({gl, canvas, calm, stage, HEAD, CAM, program, attrib, unit, use, project, at, wake});
 canvas.addEventListener('pointerdown', e => {
   if (drag) { dragged = true; return; } // a second finger: whatever this becomes, it is no tap
@@ -1014,6 +1034,7 @@ document.addEventListener('visibilitychange', () => { slow = []; if (document.hi
 canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); cancelAnimationFrame(raf); raf = 1; arcs?.hide(); root.classList.remove('live'); });
 canvas.addEventListener('webglcontextrestored', () => location.reload());
 
+document.addEventListener('theme', () => { if (view) { tune(); arcs?.tint(); wake(); } });
 const pause = document.getElementById('pause'), other = document.getElementById('other');
 const showPause = () => { pause.textContent = running ? 'Pause' : 'Play'; };
 pause.addEventListener('click', () => { running = !running; showPause(); wake(); });

@@ -2,27 +2,40 @@
 // Worlds without ground (`floats` in worlds.js) carry each group on a platform.
 (window.FORMS ||= {}).city = kit => {
 'use strict';
-const {gl, HEAD, CAM, LIT, program, buffer, copies, use, cubes, heightAt, norm, dot, mix} = kit, {sin, cos, sqrt, max, min, floor, PI} = Math;
+const {gl, HEAD, CAM, LIT, NOON, program, buffer, copies, use, cubes, heightAt, norm, dot, mix} = kit, {sin, cos, sqrt, max, min, floor, PI} = Math;
 
 /* ---------- shaders ---------- */
-const TOWER_V = HEAD + CAM + `layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in vec4 iP;layout(location=3) in vec4 iS;
+// The same boxes are drawn a second time by day, laid flat on the ground away from the sun: their shadows (CAST)
+const TOWER_V = cast => HEAD + CAM + (cast ? '\n#define CAST\n' : '') + `layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in vec4 iP;layout(location=3) in vec4 iS;
 uniform samplerCube tA;uniform float uLift;out vec3 n,w,l,sz;out float id;
 void main(){vec3 D=normalize(iP.xyz);float slab=iS.z<0.?mix(1.,.4,smoothstep(1.5,3.,length(uEye))):1.; /* platforms shrink from afar */ vec3 t=normalize(cross(vec3(.02,1,.01),D)),b=cross(D,t);float s=sin(iS.w),c=cos(iS.w);vec3 T=t*c+b*s,B=b*c-t*s;
  float r=1.+uLift+RELIEF*(max(textureLod(tA,D,1.).a,SEA)-SEA);
  vec3 p=D*(r-.002)+(T*aP.x*iS.x+B*aP.z*iS.y)*slab+D*aP.y*(iS.z+.002);
- n=uM*(T*aN.x+B*aN.z+D*aN.y);w=uM*p;l=vec3(abs(aN.x)>.5?aP.z*iS.y:aP.x*iS.x,aP.y*iS.z,aN.y);sz=iS.xyz;id=iP.w;gl_Position=uVP*vec4(w,1);}`;
-const TOWER_F = HEAD + CAM + LIT + `in vec3 n,w,l,sz;in float id;out vec4 o;uniform float uOver;uniform vec3 uWall,uWin,uWin2,uBase,uHaze,uRim;
+#ifdef CAST
+ vec3 S=uSun*uM;float up=max(dot(p,D)-r,0.);p=normalize(p-S*up/max(dot(S,D),.16));p*=1.+uLift+RELIEF*(max(textureLod(tA,p,1.).a,SEA)-SEA);
+#endif
+ n=uM*(T*aN.x+B*aN.z+D*aN.y);w=uM*p;l=vec3(abs(aN.x)>.5?aP.z*iS.y:aP.x*iS.x,aP.y*iS.z,aN.y);sz=iS.xyz;id=iP.w;gl_Position=uVP*vec4(w,1);
+#ifdef CAST
+ gl_Position.z-=.0008*gl_Position.w;
+#endif
+}`;
+const SHADOW_F = HEAD + CAM + `in vec3 w;out vec4 o;void main(){o=vec4(.02,.04,.08,.55*smoothstep(-.02,.14,dot(normalize(w),uSun)));}`;
+const TOWER_F = HEAD + CAM + LIT + NOON + `in vec3 n,w,l,sz;in float id;out vec4 o;uniform float uOver;uniform vec3 uWall,uWin,uWin2,uBase,uHaze,uRim,uSkylight;
 float h1(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 void main(){vec3 N=normalize(n),U=normalize(w),V=normalize(uEye-w);float mu=dot(U,uSun);
  vec3 al=uWall;vec3 c=al*sunTint(mu)*3.*max(dot(N,uSun),0.);
  float ml=max(dot(N,normalize(MOON)),0.);c+=al*vec3(.3,.55,1.)*(.12+.75*ml);
  float rim=pow(1.-max(dot(N,V),0.),3.);c+=uRim*rim*.35*smoothstep(-.5,.05,mu);
- float night=1.-smoothstep(-.1,.14,mu);
+ float night=1.-smoothstep(-.1,.14,mu),pane=0.;
  if(l.z<.5){vec2 g=vec2(l.x/.00115,l.y/.00135);vec2 i=floor(g),f=fract(g);vec2 fw=fwidth(g);float aa=clamp(1.25-1.1*max(fw.x,fw.y),0.,1.);
   float on=step(.58,h1(i+id*91.7));float box=smoothstep(.12,.25,f.x)*smoothstep(.88,.75,f.x)*smoothstep(.15,.3,f.y)*smoothstep(.85,.7,f.y);
-  float win=mix(.07,on*box,aa);if(uOver>.5)win*=.75;
+  float win=mix(.07,on*box,aa);pane=mix(.4,box,aa);if(uOver>.5)win*=.75;
   c+=win*mix(uWin,uWin2,step(.8,h1(vec2(id,i.y))))*1.15*(night*.95+.05);
   c+=uBase*exp(-l.y/.0035)*.5*night;}
+ if(uNoon>.5){ // by day: stone in many shades, dark panes that mirror the sky, less light between the houses
+  vec3 stone=uWall*mix(vec3(1.),vec3(1.,.8,.62),h1(vec2(id,3.)))*(.55+.6*h1(vec2(id,7.)));if(l.z>.5)stone=mix(stone,mix(vec3(.45,.17,.09),vec3(.2,.34,.24),step(.6,h1(vec2(id,5.)))),step(.55,h1(vec2(id,11.)))*step(sz.z,.02));float open=mix(.35,1.,smoothstep(0.,.02,l.y));
+  c=mix(stone,uWin,pane*.75)*(sunTint(mu)*2.7*max(dot(N,uSun),0.)+uSkylight*open*(.75+.4*dot(N,U)));
+  c+=pane*heaven(reflect(-V,N))*(.06+.6*pow(1.-max(dot(N,V),0.),3.));}
  float a=1.;if(uOver>.5){float f=1.-max(dot(U,V),0.);a=max(smoothstep(1.016,1.032,length(w)),smoothstep(.62,.86,f));c=mix(c,uHaze,.42*smoothstep(.45,1.,f));}
  o=vec4(c,a);}`;
 
@@ -78,13 +91,21 @@ function build(cities, rnd) {
   roads = copies(strip, [2], rd, [4, 4]);
 }
 
-const tower = program(TOWER_V, TOWER_F), road = program(ROAD_V, ROAD_F);
+const tower = program(TOWER_V(false), TOWER_F), road = program(ROAD_V, ROAD_F);
 function stand(over) { const u = use(tower); cubes(u); gl.uniform1f(u.uOver, over); gl.bindVertexArray(towers.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 30, towers.n); }
+let shadow = null;
+function shade() { // every part of the ground gets dark once, however many shadows meet there: the stencil remembers
+  const u = use(shadow ||= program(TOWER_V(true), SHADOW_F)); cubes(u);
+  gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.EQUAL, 0, 1); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+  gl.bindVertexArray(towers.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 30, towers.n);
+  gl.disable(gl.STENCIL_TEST); gl.disable(gl.BLEND); gl.depthMask(true);
+}
 return {
   sites: {small: named => kit.world.floats ? named + 150 : max(460, named + 220)},
   build,
-  solid() { stand(0); },
+  solid() { if (kit.light) shade(); stand(0); },
   glow(time) {
+    if (kit.light) return; // the lamps are off
     const u = use(road), [W, H] = kit.size; cubes(u); gl.uniform2f(u.uRes, W, H); gl.uniform1f(u.uT, time); gl.uniform1f(u.uW, max(1.1, H / 620) * mix(1, .6, kit.cam.s));
     gl.bindVertexArray(roads.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, (SEG+1)*2, roads.n);
   },

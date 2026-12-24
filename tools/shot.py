@@ -6,6 +6,7 @@
     .venv/bin/python tools/shot.py shots/phone.jpg --size 390x844
     .venv/bin/python tools/shot.py shots/other.jpg --seed 4711
     .venv/bin/python tools/shot.py shots/lava.jpg --type lava --motion
+    .venv/bin/python tools/shot.py shots/day.jpg --theme light
     .venv/bin/python tools/shot.py shots/impressum.jpg --path /impressum
 
 The page runs with reduced motion, so the same command gives the same picture; --motion turns
@@ -30,6 +31,7 @@ def main():
     ap.add_argument("--scroll", type=float, default=0, help="scroll down by this many screens")
     ap.add_argument("--seed", type=int, help="planet seed (?seed=NUMBER)")
     ap.add_argument("--type", help="kind of world (?type=NAME)")
+    ap.add_argument("--theme", choices=("light", "dark"), default="dark", help="what the system asks for, default dark")
     ap.add_argument("--path", default="/", help="page path, e.g. /impressum")
     ap.add_argument("--hide", help="CSS selector of elements to leave out")
     ap.add_argument("--quality", type=int, default=84, help="JPEG quality, default 84")
@@ -55,7 +57,7 @@ def main():
     with sync_playwright() as p:
         browser, renderer, software = launch(p, args.software)
         page = browser.new_page(viewport={"width": width, "height": height},
-                                reduced_motion="no-preference" if args.motion else "reduce")
+                                reduced_motion="no-preference" if args.motion else "reduce", color_scheme=args.theme)
         page.on("console", on_console)
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(f"{address}/{args.path.lstrip('/')}" + (f"?{query}" if query else ""))

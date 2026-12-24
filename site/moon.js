@@ -36,7 +36,7 @@ async function graft() {
   homeTitle = doc.title;
   document.body.prepend(...parts.map(e => document.adoptNode(e)));
   rest(true);
-  for (const {attributes: {src}} of doc.scripts) if (src && !src.value.includes('moon.js')) {
+  for (const {attributes: {src}} of doc.scripts) if (src && !/^(moon|theme)\.js$/.test(src.value)) {
     const s = document.createElement('script'); s.src = src.value; s.async = false; document.body.append(s);
   }
 }
