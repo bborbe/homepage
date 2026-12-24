@@ -48,6 +48,13 @@ const mat3 TW=mat3(.00,.80,.60,-.80,.36,-.48,-.60,-.48,.64);
 float fbm(vec3 p,int o){float a=.5,s=0.,n=0.;for(int i=0;i<o;i++){s+=a*vn(p);n+=a;a*=.5;p=TW*p*2.03;}return s/n;}
 float ridge(vec3 p,int o){float a=.5,s=0.,n=0.,w=1.;for(int i=0;i<o;i++){float r=1.-abs(vn(p)*2.-1.);r*=r;s+=a*r*w;n+=a;w=clamp(r*1.6,0.,1.);a*=.5;p=TW*p*2.07;}return s/n;}
 `;
+// noise with its slope (xyz) and value (w), for bumps too fine to be baked
+const SLOPE = `
+vec4 nd(vec3 p){ivec3 i=ivec3(floor(p));vec3 f=fract(p),u=f*f*(3.-2.*f),e=6.*f*(1.-f);
+ float a=hash(i),b=hash(i+ivec3(1,0,0)),c=hash(i+ivec3(0,1,0)),g=hash(i+ivec3(1,1,0)),h=hash(i+ivec3(0,0,1)),j=hash(i+ivec3(1,0,1)),k=hash(i+ivec3(0,1,1)),l=hash(i+ivec3(1));
+ vec4 x=mix(vec4(a,c,h,k),vec4(b,g,j,l),u.x),dx=vec4(b,g,j,l)-vec4(a,c,h,k);vec2 y=mix(x.xz,x.yw,u.y),dy=x.yw-x.xz,xy=mix(dx.xz,dx.yw,u.y);
+ return vec4(mix(xy.x,xy.y,u.z)*e.x,mix(dy.x,dy.y,u.z)*e.y,(y.y-y.x)*e.z,mix(y.x,y.y,u.z));}
+`;
 const FSQ = HEAD + `out vec2 uv;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=p;gl_Position=vec4(p*2.-1.,0,1);}`;
 const FAR = FSQ.replace('0,1);}', '1,1);}'); // the same behind everything: only where nothing has been drawn
 const FACEDIR = `uniform int uFace;vec3 faceDir(vec2 q){return normalize(uFace==0?vec3(1,-q.y,-q.x):uFace==1?vec3(-1,-q.y,q.x):uFace==2?vec3(q.x,1,q.y):uFace==3?vec3(q.x,-1,-q.y):uFace==4?vec3(q.x,-q.y,1):vec3(-q.x,-q.y,-1));}`;
@@ -962,7 +969,7 @@ const turn = (x, y) => { M = mul3(rot([0, 1, 0], x), mul3(rot([1, 0, 0], y), M))
 /* ---------- input ---------- */
 let drag = null;
 // what forms/*.js get to work with
-const kit = {gl, small, calm, HEAD, NOISE, CAM, LIT, GROUND, AIR, program, buffer, copies, unit, use, cubes, random, heightAt, norm, dot, mix, get world() { return world; }, get cam() { return cam; }, get size() { return [W, H]; }};
+const kit = {gl, small, calm, HEAD, NOISE, SLOPE, CAM, LIT, GROUND, AIR, program, buffer, copies, unit, use, cubes, random, heightAt, norm, dot, mix, get world() { return world; }, get cam() { return cam; }, get size() { return [W, H]; }};
 // the flight to the moon and the Impressum there, see moon.js; null leaves the plain link
 const travel = window.MOON?.({gl, canvas, calm, small, HEAD, NOISE, FACEDIR, FSQ, CAM, program, cubemap, unit, use, mesh, empty, wake});
 // what the choice of a place needs to know, always as it is right now
