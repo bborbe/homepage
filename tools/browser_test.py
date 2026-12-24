@@ -21,7 +21,7 @@ from playwright.sync_api import sync_playwright
 import serve
 from browser import launch, planet, until
 
-WORLDS = "earth ice lava gas ringed toxic desert storm ocean shattered sun asteroid aurora energy".split()
+WORLDS = "earth ice lava gas ringed toxic desert storm ocean shattered sun asteroid aurora energy galaxy".split()
 DESKTOP, PHONE = (1440, 860), (390, 844)
 AXE = Path(importlib.util.find_spec("axe_playwright_python").origin).with_name("axe.min.js")
 
@@ -188,7 +188,7 @@ class Test:
         connection.close()
 
     def check_worlds(self):
-        """All ten kinds of world draw a picture, and ten different ones."""
+        """Every kind of world draws a picture, and no two of them the same."""
         pictures = {}
         for world in WORLDS:
             page = self.open(f"/?type={world}", (320, 240) if self.software else (960, 600), motion=not self.software)

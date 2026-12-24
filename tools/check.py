@@ -172,7 +172,7 @@ def check_places():
 
 def check_renderer_knows_no_content():
     # links and texts belong to index.html, repositories to content/cities.json
-    for file in ("planet.js", "worlds.js", "moon.js", "arcs.js"):
+    for file in ("planet.js", "worlds.js", "moon.js", "arcs.js", "galaxy.js"):
         if not (SITE / file).exists():
             continue
         for number, line in enumerate((SITE / file).read_text("utf-8").splitlines(), 1):

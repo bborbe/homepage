@@ -9,7 +9,8 @@
 //   PLANET.ask(name, how)   show a place for as long as somebody points at it elsewhere, ask(null) ends it
 //   PLANET.keep(name, how)  select a place until something else is selected; how: 'always' or 'hidden', see aim() in arcs.js
 //   PLANET.seed             number of the planet in view
-//   document events         planet:show {name, by}, planet:keep {name}, planet:visit {name, event}
+//   document events         planet:new {thing, home}: another world, what a place and the world are called there
+//                           planet:show {name, by}, planet:keep {name}, planet:visit {name, event}
 (() => {
 'use strict';
 const root = document.documentElement, canvas = document.getElementById('planet');
@@ -26,6 +27,7 @@ let world = WORLDS.find(w => w.id === query.get('type')) || WORLDS.of(seed);
 const DATA = window.CITIES || {}, places = (DATA.places || []).map(([name, note, group]) => ({name, group, links: [], linkedBy: []}));
 (DATA.places || []).forEach((row, i) => { for (const k of row[3] || []) if (places[k] && k !== i) { places[i].links.push(places[k]); places[k].linkedBy.push(places[i]); } });
 const called = name => places.find(p => p.name === name), first = called(DATA.first) || [...places].sort((a, b) => b.linkedBy.length - a.linkedBy.length)[0], tour = (DATA.tour || []).map(called).filter(Boolean);
+let realm = null; const scenes = {}; // a world that is no planet draws itself and says where its places are, see galaxy.js
 const SKIES = window.SKIES; // worlds.js: things far away in the sky
 let sky = null, wish = query.get('sky');
 
@@ -516,7 +518,8 @@ function outfit() {
     if ((world.rocks || world.moon) && !P.rock) P.rock = program(ROCKV, ROCKF);
     if (world.halo) (P.halo ||= [])[world.halo.kind] ||= program(HALOV, HALOF(world.halo.kind));
     if (world.beam) P.beam ||= program(BEAMV, BEAMF);
-  } catch (e) { console.error('Shaders for this world failed, showing Earth.', e); world = WORLDS[0]; }
+    realm = world.scene ? scenes[world.scene] ||= window.SCENES[world.scene](kit) : null;
+  } catch (e) { console.error('Shaders for this world failed, showing Earth.', e); world = WORLDS[0]; realm = null; }
   sky = SKIES.find(k => k.id === wish) || SKIES.of(seed, world); wish = null;
   if (sky?.kind) try { P.phen ||= program(PHENV, PHENF); if (!(P.skies ||= {})[sky.id]) P.skies[sky.id] = program(FSQ, SKYBAKE(sky.kind)); }
   catch (e) { console.error('The sky phenomenon failed, showing plain stars.', e); sky = null; }
@@ -646,7 +649,9 @@ function populate() {
 }
 const AXIS = norm([.86, .5, 0]), GOAL = norm([.12, .36, .92]);
 function start(s, w) {
-  seed = s; world = w || WORLDS.of(s); outfit(); dress(); ready = false; baking = 0; fade = 0; resize(); compose();
+  seed = s; world = w || WORLDS.of(s); outfit(); dress(); ready = false; baking = 0; fade = 0; resize(); document.dispatchEvent(new CustomEvent('planet:new', {detail: {thing: world.thing, home: world.home}}));
+  if (realm) { realm.start(s); texD ||= cubemap(4, false); compose(); baking = 6; ready = true; if (!running) fade = 1; arcs?.reset(); wake(); return; } // no ground to bake, no towns
+  compose();
   const r = random(s ^ 0x5bd1e995); for (let i = 0; i < 3; i++) seedVec[i] = r()*180 + 20;
   if (world.floats) { M = world.pole ? mul3(turnTo([0, 1, 0], world.pole), rot([0, 1, 0], r()*6)) : mul3(rot([0, 1, 0], r()*6), rot([1, 0, 0], r()*6)); settle(); }
   const a = cubemap(HN, false), b = cubemap(HN, false); heights = [];
@@ -738,7 +743,7 @@ function paintSky() {
 // Low orbit, the whole globe and the moon look in three directions, up to 45 degrees apart. One fixed star direction cannot be seen from all of them,
 // so with a phenomenon the starry sky as a whole turns a little less than the camera, and the phenomenon keeps its place among the stars.
 function heavens(at) {
-  if (!sky) { gl.uniformMatrix3fv(at, false, [1,0,0,0,1,0,0,0,1]); return; }
+  if (!sky) { gl.uniformMatrix3fv(at, !!realm, realm ? M : [1,0,0,0,1,0,0,0,1]); return; } // the stars around a galaxy turn with it
   const {eye, lens: [X, T]} = cam, tall = clamp((1.15 - W/H)/.6, 0, 1), spots = SKIES.at.wide.map((a, i) => a.map((v, j) => mix(v + (sky.shift?.[i]?.[j] || 0), SKIES.at.tall[i][j], tall)));
   const pitch = Math.asin(1/mix(1.36, 1.46, tall)) - Math.atan(mix(.2, .16, tall)*T); // as in camera()
   const views = [[[0, sin(pitch), -cos(pitch)], 0, 0], [[0, 0, -1], mix(.42, .1, tall), mix(0, .1, tall)], [norm([2.3, -1.3, -11.4]), mix(.46, .1, tall), mix(.34, .03, tall)]]; // the last one as in moon.js
@@ -822,6 +827,7 @@ function resize() {
 let time = 0, scroll = 0, look = [0, 0], aim = [0, 0], cam;
 function camera(start) { // start: as if at the top of the page, whatever the visitor does
   const asp = W / H, tall = clamp((1.15 - asp) / .6, 0, 1), s = start ? 0 : travel?.zoom(ease(clamp(scroll, 0, 1))) ?? ease(clamp(scroll, 0, 1));
+  if (realm) { [cam, M] = realm.camera(s, look, start); if (!start) travel?.camera(cam, asp, tall); return; }
   const d = mix(mix(1.36, 1.46, tall), mix(3.5, 5.2, tall), s), T = Math.tan(mix(.40, .46, tall));
   const limb = Math.asin(1 / d), up = mix(horizon, 0, s);
   const pitch = mix(limb - Math.atan(up * T), 0, s) + look[1]*.02*(1 - s), yaw = look[0]*.035*(1 - s);
@@ -843,11 +849,12 @@ function setCam(u) {
 const use = q => { gl.useProgram(q.p); if (q.u.uEye || q.u.uR || q.u.uVP) setCam(q.u); paint(q.u); return q.u; };
 
 function draw() {
-  resize(); camera(); swing();
+  resize(); camera(); swing(); realm?.prepare(time);
   const cl = rot([.1, .99, 0], time * .0035);
   gl.bindFramebuffer(gl.FRAMEBUFFER, ms.f); gl.viewport(0, 0, W, H); gl.depthMask(true); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
   let u = use(P.sky); unit(0, gl.TEXTURE_CUBE_MAP, texN || texD, u.tN); heavens(u.uTurn); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); phenomenon();
+  if (realm) realm.draw(time); else { // the planet, up to its rings
   gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
   u = use(world.kind === undefined ? P.planet : P.surf); cubes(u); if (u.uT) { gl.uniform1f(u.uT, time); gl.uniform1f(u.uFlash, calm.matches ? 0 : 1); } gl.uniform1f(u.uShell, 0); gl.uniformMatrix3fv(u.uCl, false, cl); gl.frontFace(gl.CCW); gl.bindVertexArray(mesh.vao); gl.drawElements(gl.TRIANGLES, mesh.n, gl.UNSIGNED_INT, 0);
   u = use(P.tower); cubes(u); gl.uniform1f(u.uOver, 0); gl.disable(gl.CULL_FACE); gl.bindVertexArray(towers.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 30, towers.n);
@@ -861,7 +868,7 @@ function draw() {
   // tower tops stand in front of the air behind them
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
   u = use(P.tower); cubes(u); gl.uniform1f(u.uOver, 1); gl.bindVertexArray(towers.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 30, towers.n);
-  garnish();
+  garnish(); }
   arcs?.draw(time);
   travel?.draw(cam, time);
   gl.bindVertexArray(empty); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
@@ -886,6 +893,7 @@ function into(x, y) { // the other way round: which direction is seen at this po
   const k = dot(cam.eye, v), D = k*k - dot(cam.eye, cam.eye) + 1, t = -k - sqrt(max(D, 0)); return norm(cam.eye.map((e, i) => e + v[i]*t));
 }
 function project(c, foot) {
+  if (realm) return realm.project(c, foot);
   const p = app(M, c.d);
   if (p[2] * cam.eye[2] < 1.03) return null; // beyond the horizon
   const [x, y] = screen(p, foot ? 1.004 + world.u.uLift : 1.006 + c.top); return [x*canvas.clientWidth, y*canvas.clientHeight];
@@ -895,12 +903,13 @@ function at(x, y, only) { // the place under a point: its whole skyline counts, 
   let best = null, score = only ? 26 : mix(42, 22, cam.s);
   for (const c of only ? [only] : places) {
     const a = c.d && project(c, true); if (!a) continue; const b = project(c), l = [b[0]-a[0], b[1]-a[1]], t = clamp(((x-a[0])*l[0] + (y-a[1])*l[1]) / (l[0]*l[0] + l[1]*l[1] || 1), 0, 1);
-    const d = Math.hypot(a[0] + l[0]*t - x, a[1] + l[1]*t - y); if (d < score) { score = d; best = c; }
+    const d = Math.hypot(a[0] + l[0]*t - x, a[1] + l[1]*t - y) - (a[2] || 0); if (d < score) { score = d; best = c; }
   }
   return best;
 }
-const facing = c => dot(app(M, c.d), norm(cam.eye)); // 1 straight below the visitor, less than 0 on the far side
+const facing = c => realm ? realm.facing(c) : dot(app(M, c.d), norm(cam.eye)); // 1 straight below the visitor, less than 0 on the far side
 function face(c, k) { // turn a share k of the way until the place faces the visitor, returns the angle that is left
+  if (realm) return realm.face(c, k);
   const goal = norm([0,1,2].map(i => mix(front[i], [0, .06, 1][i], cam.s))); let m = mul3(turnTo(app(M, c.d), goal), M);
   if (pole) { // then turn around the place until rings and bands lie as they were designed
     const flat = v => norm(v.map((x, i) => x - goal[i]*dot(v, goal))), a = flat(app(m, pole)), b = flat([0,1,2].map(i => mix(world.pole[i], (world.tilt || world.pole)[i], cam.s)));
@@ -912,7 +921,7 @@ function face(c, k) { // turn a share k of the way until the place faces the vis
 
 /* ---------- loop ---------- */
 let running = !calm.matches, raf = 0, last = 0, spin = [0, 0], slow = [];
-const wake = () => { if (texA && !raf && !document.hidden) { last = 0; raf = requestAnimationFrame(tick); } };
+const wake = () => { if ((texA || realm) && !raf && !document.hidden) { last = 0; raf = requestAnimationFrame(tick); } };
 function tick(now) {
   raf = 0; const dt = last ? min((now - last)/1000, .05) : .016, real = last ? now - last : 0; last = now;
   if (baking < 6) { // one face per frame keeps the page responsive
@@ -924,22 +933,24 @@ function tick(now) {
   if (running) { time += dt; if (!drag && !arcs?.held) M = pole ? mul3(M, rot(pole, dt*.011)) : mul3(rot(AXIS, dt*.011), M); }
   if (!drag && (Math.abs(spin[0]) + Math.abs(spin[1]) > 1e-5)) { turn(spin[0], spin[1]); spin = [spin[0]*.94, spin[1]*.94]; }
   look = [mix(look[0], aim[0], .05), mix(look[1], aim[1], .05)];
-  const flying = travel?.tick(now), busy = arcs?.step(dt);
+  const flying = travel?.tick(now), busy = arcs?.step(dt) | realm?.step(dt, running && !drag && !arcs?.held, arcs?.shown, arcs?.why);
   draw(); if (travel?.away) arcs?.hide(); else arcs?.place(); root.classList.add('live');
   if (running && real > 0 && slow.push(real) === 45) { // trade resolution for frame rate
     const ms = slow.sort((a, b) => a - b)[22]; slow = [];
     if (ms > 24 && scale > .45) scale *= .82; }
   if (running || flying || busy || fade < 1 || drag || Math.abs(spin[0]) + Math.abs(spin[1]) > 1e-5) raf = requestAnimationFrame(tick);
 }
-const turn = (x, y) => { M = mul3(rot([0, 1, 0], x), mul3(rot([1, 0, 0], y), M)); };
+const turn = (x, y) => { if (realm) realm.turn(x, y); else M = mul3(rot([0, 1, 0], x), mul3(rot([1, 0, 0], y), M)); };
 
 /* ---------- input ---------- */
 let drag = null;
 // the flight to the moon and the Impressum there, see moon.js; null leaves the plain link
 const travel = window.MOON?.({gl, canvas, calm, small, HEAD, NOISE, FACEDIR, FSQ, CAM, program, cubemap, unit, use, mesh, empty, wake});
 // what the choice of a place needs to know, always as it is right now
-const stage = {first, tour, places, facing, face, front: [.6, .69, .2], get cam() { return cam; }, get world() { return world; }, get texA() { return texA; }, get running() { return running; }, get drag() { return drag; }, get pointer() { return drag ? null : pointer; }, get away() { return !!travel?.away; }};
+const stage = {first, tour, places, facing, face, front: [.6, .69, .2], get bridge() { return realm?.bridge; }, get cam() { return cam; }, get world() { return world; }, get texA() { return texA; }, get running() { return running; }, get drag() { return drag; }, get pointer() { return drag ? null : pointer; }, get away() { return !!travel?.away; }};
 const arcs = window.ARCS?.({gl, canvas, calm, stage, HEAD, CAM, program, attrib, unit, use, project, at, wake});
+// what a scene of its own gets to work with
+const kit = {gl, canvas, calm, small, HEAD, NOISE, FSQ, CAM, program, buffer, attrib, unit, use, target, empty, stage, order, random, maths: {dot, norm, cross, mix, clamp, ease, rot, mul3, app, back}};
 canvas.addEventListener('pointerdown', e => {
   if (drag) { dragged = true; return; } // a second finger: whatever this becomes, it is no tap
   if (e.button) return;

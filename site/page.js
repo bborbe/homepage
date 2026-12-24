@@ -31,6 +31,14 @@ document.querySelector('.all')?.addEventListener('toggle', e => {
 
 if (!planet) return;
 
+/* ---------- another world ---------- */
+// "Every city is one of ..." and "Back to the planet" are true for most worlds; the others bring their own words
+const guide = document.querySelector('.guide p'), back = document.querySelector('#impressum .back'), said = [guide, back].map(e => e?.textContent);
+document.addEventListener('planet:new', ({detail: {thing = 'city', home = 'planet'}}) => {
+  if (guide) guide.textContent = said[0].replace('city', thing);
+  if (back) back.textContent = said[1].replace('planet', home);
+});
+
 /* ---------- label ---------- */
 const caption = $('caption'), link = $('city'), share = $('share');
 document.addEventListener('planet:show', ({detail: {name}}) => {

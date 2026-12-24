@@ -20,11 +20,12 @@ GitHub ──────────────┘             └→ list in 
 | `site/index.html` | All texts and links. Between two markers it holds a generated list of projects |
 | `site/page.js` | Both sides: it puts names on labels and opens the right address |
 | `site/planet.js` | Places, light, geometry, input. No content |
-| `site/worlds.js` | 14 kinds of world and six sky phenomena as data: palettes and settings |
+| `site/galaxy.js` | The one world that is no planet: a galaxy, and every place a star or planet in it |
+| `site/worlds.js` | 15 kinds of world and six sky phenomena as data: palettes and settings |
 | `site/moon.js` | The moon, the flight there, and the address `/impressum` |
 | `site/site.css`, `moon.css`, `fonts.css` | Look of the page, of the Impressum, and the font (Archivo, two files in `site/fonts/`) |
 
-So a new link is a change in `index.html`, another set of repositories is a change in `cities.json`, and neither needs a look at a shader. `make check` fails if `planet.js`, `worlds.js` or `moon.js` mention GitHub or the account name.
+So a new link is a change in `index.html`, another set of repositories is a change in `cities.json`, and neither needs a look at a shader. `make check` fails if one of the drawing files mentions GitHub or the account name.
 
 ## From a number to a planet
 
@@ -32,7 +33,7 @@ There are no textures to download. The only input is the seed, 1862 unless the a
 
 ### 1. The seed picks a world
 
-`WORLDS.of(seed)` hashes the seed to one of 14 kinds: Earthlike, ice, lava, gas giant, ringed giant, toxic, desert, storm, ocean, shattered, star, asteroid, aurora, energy. `SKIES.of(seed, world)` adds something to the sky of about half of them. The seed also starts a small random number generator and moves the noise functions to another place, so two lava worlds have different cracks.
+`WORLDS.of(seed)` hashes the seed to one of 15 kinds: Earthlike, ice, lava, gas giant, ringed giant, toxic, desert, storm, ocean, shattered, star, asteroid, aurora, energy, galaxy. `SKIES.of(seed, world)` adds something to the sky of about half of them. The seed also starts a small random number generator and moves the noise functions to another place, so two lava worlds have different cracks.
 
 Noise needs random values that are always the same for the same grid point. The popular one-liner `fract(sin(x) * 43758.5)` depends on how a GPU rounds `sin`. The terrain here uses an integer hash instead, because WebGL2 defines unsigned integer arithmetic exactly.
 
@@ -101,6 +102,29 @@ Low orbit, the whole globe and the moon look in directions up to 45 degrees apar
 
 `halo` in a world is a band standing on the visible edge: loops of fire, aurora or electric arcs. From afar the aurora closes to a ring around the pole. `beam` is the light through the poles.
 
+## The galaxy (galaxy.js)
+
+A world with `scene` in `worlds.js` is drawn by a file of its own. `outfit()` creates it when it is first shown, and `realm` in `planet.js` is that object while it is in view. Sky, bloom, input, flight, tour and label stay the same; wherever the code would assume a sphere, it asks the scene instead:
+
+| Question | Asked by |
+|---|---|
+| `camera(s, look)`: eye, projection and the matrix `M`, from low orbit (0) to the whole view (1) | `camera()` |
+| `project(place, foot)`: where is it on the screen | `project()`, so also hit test and label |
+| `facing(place)`: is it in sight | tour, `aim()` in `arcs.js` |
+| `face(place, k)`: bring it to the front | `turn()` in `arcs.js` |
+| `turn(x, y)`: the visitor drags | `turn()` in `planet.js` |
+| `step(dt, moves, place, why)`: one frame has passed, this place is shown | `tick()` |
+| `prepare()`, `draw()`: before the main target is bound, and into it | `draw()` |
+| `bridge`: GLSL for the way a link takes, and the rings at its ends | `arcs.js`, one program per way |
+
+- **Arms.** One line, angle = `WIND` · ln(radius), is used twice: in JavaScript to find sites, and in the shader `MAP`, which paints the disc from above once (old stars, young stars, dust, gas). Noise in coordinates that are wound up in the same way becomes streaks along the arms.
+- **Sites.** 5000 random points in the arms. Every place takes the free one closest to those it is linked with and to its group.
+- **Light and dust.** `CLOUD` walks through the disc along each ray, in up to 30 steps. Stars add light, dust takes some of it away, blue more than red, and is lit from the core. It works in a picture of about half a million pixels. Each pixel starts a little further than its neighbour, and `LAY` takes the mean of 3×3 pixels, which removes that pattern again.
+- **Bodies.** A square per body; the pixel shader intersects the ray with the sphere and its ring. Sorted from far to near, drawn once solid and once for corona and air. Size follows how often a place is used: the most used are suns with planets.
+- **Camera.** `home` is where it rests, `drift` how far it has gone from there, moved by a damped spring. A selected place is approached along the line of sight, so it stays under the finger. One that comes from an address or the project list also turns the galaxy until the core is behind it. A place under the mouse never moves.
+
+`thing` and `home` in `worlds.js` are the words `page.js` puts into the text: "Every star is one of my repositories", "Back to the galaxy".
+
 ## The moon
 
 A click on "Impressum" flies to a moon, and the text appears there. Back, Escape and the link "Back to the planet" fly home.
@@ -148,6 +172,8 @@ One frame took 5 to 7 ms at 2880×1720 on an M5 Max, measured in December 2026 f
 | Links and texts | `site/index.html` |
 | Repositories and groups | `content/cities.json`, then `make repos` |
 | Impressum | `site/index.html` **and** `site/impressum.html` |
+| Brightness and colours of the galaxy | `uOld` to `uTone` in `worlds.js`, factors in `CLOUD` |
+| View of the galaxy | `LOW`, `HIGH`, `ROLL`, `side()` and `depth` in `galaxy.js` |
 | Default planet | `seed` at the top of `planet.js` |
 | Colours, clouds, air, storms, rings of a kind of world | its entry in `worlds.js` |
 | Exposure, sky brightness, glow and bloom of all worlds | `WORLDS.look` in `worlds.js` |
@@ -187,7 +213,7 @@ To add a kind of world, append an entry to `worlds.js`, look at it with `?type=`
 
 `tools/check.py` reads the files, `tools/browser_test.py` opens the page in Chromium. Each check there fails on any console warning or error, any uncaught exception and any request to another host.
 
-A black canvas throws no error. The test therefore copies the planet to 48×30 pixels and asks whether there is any contrast, whether ten kinds of world give ten different pictures, and whether the lower edge is bright after landing on the moon.
+A black canvas throws no error. The test therefore copies the planet to 48×30 pixels and asks whether there is any contrast, whether all kinds of world give different pictures, and whether the lower edge is bright after landing on the moon.
 
 GitHub's runners have no GPU, so the CPU draws there and a frame takes about a second. For that case the worlds are drawn small and without animation, and the animated flight runs with drawing switched off. The moon itself is still drawn there once, after the cut that `prefers-reduced-motion` gets.
 

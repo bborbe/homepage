@@ -26,10 +26,11 @@ Instructions for coding agents working on homepage, the source of <https://benja
 | Moon, flight, routing of `/impressum` | `site/moon.js` |
 | Wording of the label, where a city leads | `site/page.js` |
 | Connections, tour, place of the label | `site/arcs.js` |
+| The galaxy: arms, bodies, its camera | `site/galaxy.js` |
 
 ## Rules
 
-- **Content and rendering stay separate.** `planet.js`, `arcs.js`, `worlds.js` and `moon.js` draw places and do not know what they stand for. `make check` fails if they mention GitHub or its account name.
+- **Content and rendering stay separate.** `planet.js`, `galaxy.js`, `arcs.js`, `worlds.js` and `moon.js` draw places and do not know what they stand for. `make check` fails if they mention GitHub or its account name.
 - **Never edit generated files:** `site/cities.js` and the marked project list in `site/index.html` come from `make repos` or `make cities`.
 - **Static.** No framework, no bundler, no build step. Playwright and axe-core are for the tests and never part of the page.
 - **Nothing from other hosts:** no CDN, web font, analytics or cookie.

@@ -11,7 +11,7 @@ A planet you can turn, drawn by the browser from a single number. The cities on 
 - **A planet** with mountains, oceans, clouds, city lights and a sunrise. There are no textures or 3D models in this repository, everything is computed when the page opens.
 - **Cities.** Every named city is one of my public repositories. Drag to turn the planet, click a city to open its repository.
 - **Arcs of light** show which repositories use each other. They come from the `go.mod` files, none is invented.
-- **Ten kinds of world**, from ice to lava to a gas giant with rings. "New planet" picks another one. `?seed=4711` always shows the same planet, `?type=lava` a certain kind.
+- **15 kinds of world**, from ice to lava to a gas giant with rings, and a whole galaxy in which every repository is a star or a planet. "New planet" picks another one. `?seed=4711` always shows the same planet, `?type=lava` a certain kind.
 - **A moon** with the Impressum (the legal notice German sites need) on it. The link in the footer flies there.
 
 Without WebGL or JavaScript it is a normal page with the same texts and links.
@@ -48,7 +48,7 @@ make test
 ```
 
 - `make check` takes about a second and needs Python and Node: JavaScript syntax, dead local links, nothing loaded from other hosts, nothing inline that the Content-Security-Policy would block, valid city data.
-- `make browser` opens the page in Chromium with Playwright, which it installs into `.venv` the first time. It draws all ten worlds, flies to the moon and back, and tries the page with reduced motion, without JavaScript, without WebGL and in phone size. Any console message of level warning or error fails it. axe-core checks accessibility.
+- `make browser` opens the page in Chromium with Playwright, which it installs into `.venv` the first time. It draws every world, flies to the moon and back, and tries the page with reduced motion, without JavaScript, without WebGL and in phone size. Any console message of level warning or error fails it. axe-core checks accessibility.
 
 The test uses the GPU if there is one. In GitHub Actions there is none, so the CPU draws the planet there.
 
@@ -59,9 +59,10 @@ The test uses the GPU if there is one. In GitHub Actions there is none, so the C
 | `site/` | The website, exactly as served |
 | `site/index.html`, `impressum.html`, `404.html` | The pages |
 | `site/planet.js` | World generation, renderer, input |
-| `site/worlds.js` | The ten kinds of world, as data |
+| `site/worlds.js` | The kinds of world, as data |
 | `site/moon.js` | The moon, the flight, the address of the Impressum |
 | `site/arcs.js` | The arcs of light between cities, the tour and the label |
+| `site/galaxy.js` | The one world that is no planet |
 | `site/page.js` | Connects the page with the planet: wording, addresses, project lists |
 | `site/cities.js` | Generated: the places the planet shows and their links |
 | `content/` | What goes into `site/cities.js`, not served |

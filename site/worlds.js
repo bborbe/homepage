@@ -22,6 +22,8 @@ const ramp = (...stops) => stops.flatMap(s => c(s)); // six stops, low ground (o
    beam         light through both poles: long, wide
    spots        storms (aurora: the third is the mountain; desert: crater and canyon): [x, y, z as seen from low orbit, size]; eye = the first is a great storm that no city may cover
    skies        which phenomena may stand in its sky: [] none, left out = all
+   scene        drawn by a file of its own instead of planet.js, see galaxy.js
+   thing, home  what a place and the world are called in the text of the page, if not city and planet
    u            shader settings, see the comments in world() below */
 const earth = {
   id: 'earth', name: 'Earthlike world', accent: '#ffb866', link: '#8fd0ff', clouds: [7, 4], land: [.008, .11],
@@ -158,6 +160,16 @@ world({id: 'energy', name: 'Energy world', shade: '2,7,18', accent: '#9adfff', l
     uStar: [.5, .8, 1], uNebula: 1, uNeb: [...c('#020c1e'), ...c('#0b3f7c'), ...c('#3fb0ff')], uNebForm: [2.1, .52, .8, .9],
     uTau: [.1, .06, .03], uSc: [.012, .09, .3], uAir: [.003, .03, .08], uHr: .011,
     uWall: c('#16283e'), uHaze: [.02, .13, .3], uRim: [.06, .3, .6], uRockC: c('#33455c')}}),
+// no planet at all: galaxy.js draws it and has the meaning of these settings
+world({id: 'galaxy', name: 'Galaxy', scene: 'galaxy', thing: 'star', home: 'galaxy', accent: '#ffcf9a', link: '#9fc8ff', shade: '4,5,16', skies: [],
+  u: {uStar: [0, 0, 0], uNebula: 0,
+    uOld: c('#ffb877'), uYoung: c('#6f9dff'), uGas: c('#ff4f8f'), uCore: c('#ffd29a'), uSmoke: c('#b98a6a'), uOrbit: c('#7f9fd0', .22), uFill: c('#4a6ea8', .5),
+    uTint: ramp('#ff9d5c', '#ffe0b8', '#dfe9ff', '#84a9ff'), // stars, old to young
+    uTone: ramp( // twelve kinds of body, three colours each: dark, middle, bright
+      '#c04408', '#ff9c34', '#ffe6b4', '#7a1604', '#f4561a', '#ffb878', '#1c50d8', '#86b8ff', '#ffffff', // suns: yellow, red, blue
+      '#7c4526', '#d09a68', '#f4e2c8', '#123a8c', '#3f86d8', '#a8e0ff', '#8a5a5c', '#dba98c', '#fbe6c6', // gas: striped, blue, pale
+      '#1d5f88', '#8cc6e4', '#f6fcff', '#2a2826', '#7c756c', '#c9c0b2', '#4a1a0e', '#b25a34', '#eab088', // ice, grey rock, red rock
+      '#04234c', '#2f7a3c', '#e8dcb4', '#0c0808', '#e03c06', '#ffc860', '#17301c', '#5f8a34', '#d8dc7a')}}), // sea and land, embers, moss
 ];
 })();
 // Every seed belongs to one kind. The default planet, 1862, is the Earthlike one.
