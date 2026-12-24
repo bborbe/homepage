@@ -88,7 +88,7 @@ Behaviour:
 `worlds.js` is loaded before `planet.js` and sets `window.WORLDS`. `WORLDS.of(seed)` gives the kind; changing the number or order of worlds changes what old `?seed=` links show.
 
 - Everything in `u` is uploaded by `paint()` to each shader that has a uniform of that name, so most changes need no code. The first entry, Earth, is the set of defaults.
-- Earth uses the original `BAKE` and `PLF` shaders. All others share `FORM` (ground, `kind` 0 to 4) and `SURF` (colour, glow). These, and the ring and rock shaders, are compiled on first use by `outfit()`, so the default page starts as fast as before. If they fail, Earth is shown.
+- Earth uses the original `BAKE` and `PLF` shaders. All others share `FORM` (ground, one variant per `kind` 0 to 4, chosen with `#if`, because one shader with all of them took over a minute to compile) and `SURF` (colour, glow). These, and the ring and rock shaders, are compiled on first use by `outfit()`, so the default page starts as fast as before. If they fail, Earth is shown.
 - In `FORM` the blue channel of `texB` holds cracks, glowing shores, canyons or gas bands instead of moisture.
 - `dress()` makes what belongs to a world but not to its ground: page colours, nebula cubemap (baked once, one texture read per pixel), ring profile, rocks.
 - `settle()` ties storms and the spin axis to the opening position. `swing()` turns ringed and banded worlds while scrolling, so the ring arches over the horizon first and is seen from the side later. `garnish()` draws rocks, small moon and ring after the air.
@@ -138,7 +138,9 @@ The second tower pass is deliberate. The atmosphere is drawn over the whole scre
 - `wake()` does nothing until `texA` exists. Removing that check makes frames render before the bake.
 - `worlds.js` must be loaded before `planet.js`.
 - Every uniform in `u` is set by name. A misspelt name fails silently.
-- `FORM` uses screen derivatives (`away()`) to keep cracks equally wide, so it depends on `uTexel` matching the size of the bake.
+- `FORM` skips the great crater and canyon in the small height map, using `uTexel`.
+- Glow is squared several times in `SURF`. Do not multiply it before that; `uGlowCap` limits the result. Look at the storm world with animation on.
+- `pow()` of a negative number is undefined in GLSL. Use `sq()`.
 - Reset `pinned` in `start()`, otherwise the label keeps following a city from the previous planet.
 - Text shading uses pseudo-elements with `z-index:-1`. They need `isolation:isolate` on `main`, or they disappear behind the planet.
 
