@@ -79,4 +79,4 @@ nginx serves `site/`. The server is configured with BundleWrap in [bborbe/bw](ht
 
 ## Licence
 
-[BSD-2-Clause](LICENSE). The font Archivo in `site/fonts/` is under the [SIL Open Font License](https://openfontlicense.org).
+[BSD-2-Clause](LICENSE). The font Archivo in `site/fonts/` is under the [SIL Open Font License](site/fonts/OFL.txt).
