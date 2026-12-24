@@ -21,10 +21,11 @@ GitHub ──────────────┘             └→ list in 
 | `site/page.js` | Both sides: it puts names on labels and opens the right address |
 | `site/planet.js` | Places, light, geometry, input. No content |
 | `site/worlds.js` | 14 kinds of world and six sky phenomena as data: palettes and settings |
+| `site/forms/*.js` | One file per form: what places look like on a kind of world, and what they do to its ground |
 | `site/moon.js` | The moon, the flight there, and the address `/impressum` |
 | `site/site.css`, `moon.css`, `fonts.css` | Look of the page, of the Impressum, and the font (Archivo, two files in `site/fonts/`) |
 
-So a new link is a change in `index.html`, another set of repositories is a change in `cities.json`, and neither needs a look at a shader. `make check` fails if `planet.js`, `worlds.js` or `moon.js` mention GitHub or the account name.
+So a new link is a change in `index.html`, another set of repositories is a change in `cities.json`, and neither needs a look at a shader. `make check` fails if `planet.js`, `worlds.js`, `moon.js`, `arcs.js` or a form mentions GitHub or the account name.
 
 ## From a number to a planet
 
@@ -44,9 +45,9 @@ A cubemap is a texture on the six sides of a cube around the planet. Unlike a fl
 
 ### 3. People move in
 
-`populate()` looks for a part of the world with plenty of land and puts the named cities there, related ones next to each other. Then it adds a few hundred unnamed towns, so the rest is not empty. Gas, ocean and star worlds have no ground to build on; their cities stand on floating platforms.
+`populate()` looks for a part of the world with plenty of land and puts the named cities there, related ones next to each other. Then it adds a few hundred unnamed towns, so the rest is not empty. Gas giants have no ground to build on; their cities stand on floating platforms.
 
-Every city becomes a group of towers, and roads lead to its nearest neighbours if there is not too much water in between. On the default planet that is about 16,000 boxes, all drawn with **one** instanced draw call. The windows are not geometry: the fragment shader decides per window whether the light is on, and fades to an average brightness when windows get smaller than a pixel. Otherwise the skyline would flicker.
+What a place looks like is up to the *form* of the world. On most worlds it is still `forms/city.js`: every city becomes a group of towers, and roads lead to its nearest neighbours if there is not too much water in between. On the default planet that is about 16,000 boxes, all drawn with **one** instanced draw call. On the ocean world it is `forms/island.js`: places are not put on the ground, they *are* the ground. The windows are not geometry: the fragment shader decides per window whether the light is on, and fades to an average brightness when windows get smaller than a pixel. Otherwise the skyline would flicker.
 
 Finally the planet turns so that the named cities face the visitor: `start()` tries 36 rotations and keeps the best view.
 
@@ -62,26 +63,28 @@ Mountains need up to nine layers of noise, and three samples per point to know t
 
 One face per frame, six frames, then the planet appears. Text and links are there from the start and never wait for this.
 
-Earth has its own pair of shaders, `BAKE` for the ground and `PLF` for the surface. The other worlds share `FORM` and `SURF`, which are compiled only when such a world is shown. `FORM` exists once per `kind` of ground, chosen with `#if`: a single shader with all kinds took over a minute to compile.
+Positions are chosen before this bake. Forms that shape the ground get the list of places as a texture, so a mountain can rise exactly where a place is. Asking all 400 places for every one of 14 million pixels would take seconds, so `NEAR` first notes for 24,576 patches which eight places are in reach.
+
+Earth has its own pair of shaders, `BAKE` for the ground and `PLF` for the surface. The other worlds share `FORM` and `SURF`, unless their form brings its own, and those are compiled only when such a world is shown. `FORM` exists once per `kind` of ground, chosen with `#if`: a single shader with all kinds took over a minute to compile.
 
 ### 5. One frame
 
 `draw()` needs about 25 draw calls for the default planet:
 
-1. **Sky:** stars, sun, and on most worlds a nebula from a cubemap.
-2. **Planet:** a sphere made from a cube, with the height moving the vertices and the normals from `texA` doing the rest.
-3. **Towers.**
-4. **Roads**, with pulses of light travelling along them. Added to the picture, so they glow.
+1. **Ground:** square tiles of 32×32 cells, only those in view, smaller ones in low orbit. The height moves their corners, so mountains stand out against the sky. The fragment shader walks towards the sun, and towards the soft light of the night side, to find shadows (`lit()`), and darkens valleys (`hollow()`).
+2. **What the form puts on it** (`solid`), e.g. towers.
+3. **Sky:** stars, sun, and on most worlds a nebula from a cubemap. Drawn only where nothing stands in front of it, which saves most of its cost.
+4. **Glowing things of the form** (`glow`), e.g. roads with pulses of light. Added to the picture.
 5. **Clouds:** up to seven transparent spheres, one above the other. Higher ones show only the thickest parts, which looks like volume.
-6. **Atmosphere**, see below.
-7. **Towers again, only the tops.** Not a mistake: the atmosphere covers the whole screen and knows nothing about depth. Without this pass the skyline fades into the blue rim.
+6. **Atmosphere**, see below: once over the ground, where it ends at the mountains, and once over the sky.
+7. **What stands in front of the air** (`over`), e.g. the tops of the towers.
 8. **Rings, rocks and a small moon,** if the world has them. Then the big moon, during a flight.
 
 All of this goes into a multisampled target with 16-bit floats, where the sun may be brighter than white. Then follow bloom (six smaller copies of the picture, blurred on the way down and added on the way up), a filmic tone curve, gamma, and a little noise that hides colour steps in the dark sky.
 
 ### 6. The blue rim
 
-Real atmospheric scattering follows every ray of sight through the air, and from every point on it a second ray to the sun. `ATF` walks only the first one, in 18 steps. For the second it uses a guess: the light passes through less air when the sun is high and through more when it is low, roughly
+Real atmospheric scattering follows every ray of sight through the air, and from every point on it a second ray to the sun. `air()` walks only the first one, in 18 steps. It stops where the ground is, so far mountains fade into the air and near ones do not. For the second it uses a guess: the light passes through less air when the sun is high and through more when it is low, roughly
 
 ```glsl
 density / (max(sunHeight, -.02) + .09)
@@ -100,6 +103,58 @@ A black hole, a wormhole, a nebula, a galaxy, a cosmic jet or dust clouds can st
 Low orbit, the whole globe and the moon look in directions up to 45 degrees apart, so no fixed place in the sky is visible from all three. `heavens()` therefore turns the whole starry sky a little against the camera. `SKIES.at` holds the wanted places on the screen for wide and tall windows. The direction of the moon view is copied from `moon.js`, so change both.
 
 `halo` in a world is a band standing on the visible edge: loops of fire, aurora or electric arcs. From afar the aurora closes to a ring around the pole. `beam` is the light through the poles.
+
+## Adding a world or a form
+
+A **world** is an entry in `worlds.js`: colours, light, sky, and the name of a form. A **form** is a file in `site/forms/`: what the places are on this world. Towers are one form, islands another. Two worlds should not only differ in colour, so think of the form first: what would the places be here? Then check the idea as a black silhouette.
+
+To add a world: append an entry to `worlds.js` (the comment at the top lists all fields), name its `form`, look at it with `?type=`, and add it to `WORLDS` in `tools/browser_test.py`. This changes which kind old `?seed=` links show, so do not insert it in the middle.
+
+To add a form, copy the smallest one that comes close and load it in `index.html` before `planet.js`. The file adds one function to `FORMS`. It is called when a world with this form is shown for the first time, so shaders of other forms are never compiled:
+
+```js
+(window.FORMS ||= {}).crater = kit => {
+  const p = kit.program(VERTEX, FRAGMENT); let stones;
+  return {
+    sites: {gap: p => .07 + .04*p.size, reach: p => .02 + .04*p.size, small: named => named + 150, smallGap: .04},
+    ground: `vec3 ground(vec3 d,vec2 f){...}`,
+    surface: `void main(){...}`,
+    build(places, rnd) { stones = kit.copies(SHAPE, [3, 3], rows, [4, 4]); },
+    solid(time) {}, glow(time) {}, over(time) {},
+    links: {width: 1.5, path: `...`, look: `...`},
+  };
+};
+```
+
+Every part is optional except `build`.
+
+| Part | What it does |
+|---|---|
+| `sites` | Where places may stand. `gap`: smallest distance to the others in radians. `reach`: radius of the ground a place shapes, 0 for none. `small`: how many places there are in all, given the number of named ones. `smallGap`: distance for the small ones. Which heights are allowed is `land` in the world; `floats: true` allows every height and keeps the designed opening position |
+| `ground` | GLSL for the bake. Gets the direction `d` and what the world's `kind` has made there: height (`SEA` = sea level, 0 to 1) and a mark. Returns height, mark, and a third value of your own. They end up in `texA.a`, `texB.b` and `texB.r`. `kind: 6` is a smooth ball to start from. Not possible with Earth's own ground (no `kind`) |
+| `surface` | GLSL for the ground on the screen, instead of `SURF`. Everything declared in `SKIN` is there: colours of the world, light, `lit()`, `hollow()`, `high()`. Put `kit.NOISE` in front to use noise |
+| `build(places, rnd)` | Called for every new planet. Named and small places in one list; a place has `d` (direction), `size` (importance 0 to 1, only named ones), `reach`, `luck` (random 0 to 1), `name`. Set `top`, the height of its tip above the sea in planet radii: there the label points to |
+| `solid`, `glow`, `over` | Draw calls at three moments of a frame, see "One frame". Depth is written in `solid`, light is added in `glow`, `over` is the usual blending in front of the air. The state of blending and depth is already set; put it back if you change it |
+| `links` | How the links between places run and look: replaces parts of `ARC` in `arcs.js`, where the signatures are |
+
+In `ground` the places near `d` come nearest first:
+
+```glsl
+for(int i=0;i<8;i++){Place p;if(!place(d,i,p))break;   // p.d p.reach p.size p.luck p.named
+ float r=distance(d,p.d)/p.reach;                      // 0 in the middle, 1 at the edge
+ h=max(h,.3*p.size*(1.-r));}
+```
+
+A place is only found within `reach` + 0.03 radians, and only eight of them, so keep `reach` close to what is really changed.
+
+Good to know:
+
+- Height is a number between 0 and 1 in 8 bits. `uRelief` says how much that is in planet radii: at .12 the highest summit is .06 above the sea, and one step is .0005. Do not colour by height alone, or the steps become visible.
+- `uBump: 1` is the true slope. More exaggerates the light, not the shape.
+- In low orbit the sun stands on the horizon and what you see is lit by `uFill` from the upper left. `sun: [aside, rise]` in the world lifts the sun, which gives daylight.
+- `kit.copies(shape, sizes, rows, rowSizes)` makes one instanced draw call and deletes it with the planet. Things drawn in `solid` stand in front of the air: call `air()` from `kit.AIR` to give them some.
+- `kit.use(program)` sets camera, sun and all settings of the world. Set only what is your own.
+- Look at the hero view, the whole globe (scroll down) and 390x844, in colour and in grey.
 
 ## The moon
 
@@ -137,7 +192,7 @@ The address is real: `/impressum` also works when opened directly, bookmarked or
 - **No WebGL2, or a shader does not compile:** a planet made of CSS gradients stays visible, which is also what you see during the first moments. If only the shaders of another world fail, Earth is shown.
 - **WebGL context lost:** the CSS planet returns, and the page reloads when the browser offers a new context.
 
-If it is still too slow, try in this order: smaller `FACE`, fewer cloud layers, fewer steps `N` in `ATF`, a lower pixel ratio in `resize()`.
+If it is still too slow, try in this order: smaller `FACE`, fewer cloud layers, fewer steps in `ATF` and `HAZEF`, a lower pixel ratio in `resize()`.
 
 One frame took 5 to 7 ms at 2880×1720 on an M5 Max, measured in December 2026 for every kind of world. Phones were not measured.
 
@@ -154,18 +209,19 @@ One frame took 5 to 7 ms at 2880×1720 on an M5 Max, measured in December 2026 f
 | Place and size of a sky phenomenon | `SKIES.at`, and `size` in its entry |
 | Cloud amount | `uCloud` in `worlds.js`, a higher first number means fewer clouds |
 | Thickness and colour of the air | `uHr`, `uTau`, `uSc`, `uAir` in `worlds.js` |
-| Detail of textures and mesh, mountain height | `FACE`, `GRID`, `RELIEF` at the top of `planet.js` |
+| Detail of textures and mesh | `FACE` at the top of `planet.js`, `tiles()` |
+| Mountain height | `uRelief` in `worlds.js` |
 | Continents and mountains | `height()` in `BAKE` for Earth, `field()` in `FORM` for the others |
 | Colours of the ground, strength of city lights | `PLF` for Earth, `SURF` for the others |
-| Window lights | `win` in `TWF` |
-| Number of towns, size of towers | `towns`, `n`, `h`, `w` in `populate()` |
+| Window lights | `win` in `forms/city.js` |
+| Number of small places | `sites.small` of the form |
+| Size of towers | `n`, `h`, `w` in `forms/city.js` |
+| Islands, waves, beaches | `forms/island.js` |
 | Camera, horizon, sun | `camera()` in `planet.js` |
 | Turning speed | `dt*.011` in `tick()`, twice |
 | Exposure | `uExp` at the end of `draw()` |
 | Flight time | `THERE` and `HOME` in `moon.js` |
 | Landing place and the view there | `B`, `lean`, `dip`, `low`, `end` in `camera()` in `moon.js` |
-
-To add a kind of world, append an entry to `worlds.js`, look at it with `?type=`, and add it to `WORLDS` in `tools/browser_test.py`. This changes which kind old `?seed=` links show.
 
 ## Pitfalls
 
@@ -173,7 +229,7 @@ To add a kind of world, append an entry to `worlds.js`, look at it with `?type=`
 - **Glow is squared several times in `SURF`.** Multiplying it before that burns out to white; `uGlowCap` limits the result. Look at the storm world with animation on.
 - **`pow()` of a negative number is undefined in GLSL.** Use `sq()`.
 - **`data-world` reads `earth-galaxy`** when there is a phenomenon, so CSS for one world needs `[data-world^=earth]`.
-- **`worlds.js` must be loaded before `planet.js`.**
+- **`worlds.js` and the forms must be loaded before `planet.js`.**
 - **Unused uniforms do not exist.** The GLSL compiler removes them, so `use()` checks for both `uEye` and `uR` before it sets the camera.
 - **The planet mesh winds counter-clockwise.** With `gl.CW` you look at the inside of the far, sunlit half, which is surprisingly hard to recognise.
 - **`wake()` does nothing until `texA` exists.** Without that check frames are drawn before the bake.

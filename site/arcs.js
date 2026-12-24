@@ -6,7 +6,7 @@
 (() => {
 'use strict';
 // The only place for arc colours, as seen on the page: `out` runs to what a place uses, `in` comes from what uses it.
-// The two differ in warmth and in brightness, not only in hue. The label takes them from --arc-out and --arc-in.
+// A world can bring its own (`hues` in worlds.js). The two differ in warmth and in brightness, not only in hue. The label takes them from --arc-out and --arc-in.
 const HUES = {
   any: {out: '#6fdcff', in: '#ffb964'},
   ice: {out: '#ff8fd0', in: '#ffc24d'}, // light blue ground swallows the usual blue
@@ -21,24 +21,37 @@ const HUES = {
 const TEXT = 'h1,.role,.links,.guide,main section>div,footer a';
 const SEG = 44, GROW = .55, FADE = .4, STAY = 7.5, REST = .8; // points per arc, then seconds
 
-const VERT = (HEAD, CAM) => HEAD + CAM + `
+// How a link runs and what it looks like. A form can bring its own `path`, `look` and `width`, see forms/ and docs/architecture.md
+const ARC = {
+  width: 1,
+  // from a to b, both on the ground: t runs from 0 to 1, th is the angle between them, ph a random number per link; the result is in the space of the planet
+  path: `vec3 route(vec3 a,vec3 b,float t,float th,float ph){
+ // great circle, a little to one side so that arcs to the same region fan out, higher the further it goes
+ float s=max(sin(th),1e-4);vec3 d=(sin((1.-t)*th)*a+sin(t*th)*b)/s;
+ d=normalize(d+cross(a,b)/s*sin(t*3.1416)*(ph-.5)*th*.2);
+ return d*(mix(ground(a),ground(b),t)+.004+min(th*(.13+.12*ph),.19)*4.*t*(1.-t));}`,
+  // c is the colour, q 0 where the light starts and 1 where it arrives, e -1 to 1 across, head a running pulse, base the steady light, crowd 1 for a place with very many links
+  // the result is light and how much it covers, both multiplied by the cover
+  look: `vec4 look(vec3 c,float q,float e,float ph,float len,float head,float base,float crowd){float line=exp(-e*e*13.),soft=exp(-e*e*2.6)*(1.-e*e);
+ return vec4((c*base+mix(c,vec3(1),.35)*head*mix(2.6,1.5,crowd))*line,clamp(line*.6+soft*mix(.4,1.1,uInk),0.,.96)*mix(.8,.34+.3*uInk,crowd));}`,
+};
+const VERT = (HEAD, CAM, path) => HEAD + CAM + `
 layout(location=0) in vec2 aP;layout(location=1) in vec4 iA;layout(location=2) in vec4 iB;
-uniform samplerCube tA;uniform vec2 uRes;uniform float uLift,uPx;
+uniform samplerCube tA;uniform vec2 uRes;uniform float uLift,uPx,uWide,uT;
 out float at,e;flat out float kind,slot,ph,len;
 float ground(vec3 d){return 1.+uLift+RELIEF*(max(textureLod(tA,d,1.).a,SEA)-SEA);}
+` + path + `
 vec3 path(float t){vec3 a=iA.xyz,b=iB.xyz;
  if(kind>1.5)return uM*a*(ground(a)+t*(kind>2.5?.13:.05)); // a beacon stands upright
- // great circle, a little to one side so that arcs to the same region fan out, higher the further it goes
- float th=acos(clamp(dot(a,b),-1.,1.)),s=max(sin(th),1e-4);vec3 d=(sin((1.-t)*th)*a+sin(t*th)*b)/s;
- d=normalize(d+cross(a,b)/s*sin(t*3.1416)*(ph-.5)*th*.2);
- return uM*d*(mix(ground(a),ground(b),t)+.004+min(th*(.13+.12*ph),.19)*4.*t*(1.-t));}
+ return uM*route(a,b,t,acos(clamp(dot(a,b),-1.,1.)),ph);}
 void main(){float t=at=aP.x;e=aP.y;kind=iA.w;slot=floor(iB.w);ph=fract(iB.w);len=distance(iA.xyz,iB.xyz);
  vec4 p=uVP*vec4(path(t),1),q=uVP*vec4(path(t+.01),1);vec2 k=normalize((q.xy/q.w-p.xy/p.w)*uRes+1e-5);
- p.xy+=vec2(-k.y,k.x)/uRes*2.*e*uPx*(kind>1.5?(kind>2.5?13.:7.):4.5)*p.w;gl_Position=p;}`;
-const FRAG = HEAD => HEAD + `
+ p.xy+=vec2(-k.y,k.x)/uRes*2.*e*uPx*(kind>1.5?(kind>2.5?13.:7.):4.5*uWide)*p.w;gl_Position=p;}`;
+const FRAG = (HEAD, look) => HEAD + `
 in float at,e;flat in float kind,slot,ph,len;out vec4 o; // at: along the arc, can leave 0 to 1 a little at the edges
 uniform float uT,uFlow,uGain,uInk;uniform vec4 uSlot[2];uniform vec3 uHue[2]; // slot: age, strength, how crowded, seconds to grow
 vec3 tint(int i){return mix(uHue[i],uHue[i]*uHue[i],uInk*.75);} // by day only a deep colour stays a colour
+` + look + `
 void main(){vec4 s=uSlot[int(slot)];float t=clamp(at,0.,1.),line=exp(-e*e*13.),soft=exp(-e*e*2.6)*(1.-e*e);
  if(kind>1.5){ // the end of an arc lights up when the arc arrives
   float up=kind>2.5?1.:smoothstep(.75,1.4,s.x/s.w);vec3 c=kind>2.5?mix(tint(1),vec3(1),.55):tint(int(ph*2.));
@@ -49,9 +62,9 @@ void main(){vec4 s=uSlot[int(slot)];float t=clamp(at,0.,1.),line=exp(-e*e*13.),s
  float f=fract(uT*mix(.42,.26,min(len,1.))+ph*7.-q),head=exp(-f*9.)*smoothstep(0.,.015,f)*uFlow;
  float near=mix(1.,smoothstep(0.,.3,t),s.z*.8),tip=exp(-(g-t)*26.)*(1.-g)*1.5;
  float base=mix(.16,mix(.62,.9,q*q),1.-s.z*.72);
- float v=s.y*near;vec3 c=tint(int(kind));
+ float v=s.y*near;vec4 c=look(tint(int(kind)),q,e,ph,len,head,base+tip,s.z);
  // premultiplied: the arc darkens what is behind it a little, or it would vanish over snow and clouds
- o=vec4((c*(base+tip)+mix(c,vec3(1),.35)*head*mix(2.6,1.5,s.z))*line*v*uGain,clamp(line*.6+soft*mix(.4,1.1,uInk),0.,.96)*v*mix(.8,.34+.3*uInk,s.z));}`;
+ o=vec4(c.rgb*v*uGain,c.a*v);}`;
 
 window.ARCS = kit => {
   const {gl, canvas, calm, stage, HEAD, CAM, program, attrib, unit, use, project, at, wake} = kit;
@@ -61,15 +74,18 @@ window.ARCS = kit => {
 
   /* ---------- arcs ---------- */
   // Two slots: the arcs of the place that is shown, and those of the one before while they fade away.
-  let q = null, hue = [], current = 0; const slots = [0, 1].map(() => ({age: 0, power: 0, on: false, data: [], crowd: 0}));
+  let q = null, hue = [], current = 0, style = ARC; const programs = {}; const slots = [0, 1].map(() => ({age: 0, power: 0, on: false, data: [], crowd: 0}));
   const vao = gl.createVertexArray(), lines = gl.createBuffer();
   try {
-    q = program(VERT(HEAD, CAM), FRAG(HEAD)); gl.bindVertexArray(vao);
+    dress(); gl.bindVertexArray(vao);
     const strip = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, strip);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(Array.from({length: (SEG + 1)*2}, (_, i) => [(i >> 1)/SEG, i % 2 ? 1 : -1]).flat()), gl.STATIC_DRAW);
     attrib(strip, 0, 2); attrib(lines, 1, 4, 8, 0, 1); attrib(lines, 2, 4, 8, 4, 1); gl.bindVertexArray(null);
   } catch (e) { console.error('No arcs: their shader failed.', e); }
 
+  function dress() { // the links of this kind of world
+    style = {...ARC, ...stage.links}; const {path, look} = style; q = programs[path + look] ||= program(VERT(HEAD, CAM, path), FRAG(HEAD, look));
+  }
   function light(place) { // fill the free slot; kinds: 0 uses, 1 used by, 2 beacon, 3 beacon of the place itself
     slots[current].on = false; current ^= 1;
     const s = slots[current], data = s.data = [], a = place?.d; s.age = s.power = 0; s.on = !!place; if (!place) return;
@@ -94,7 +110,7 @@ window.ARCS = kit => {
     const n = (slots[0].data.length + slots[1].data.length)/8; if (!q || !n || slots.every(s => s.power < .002)) return;
     gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const u = use(q), {cam, texA} = stage; unit(0, gl.TEXTURE_CUBE_MAP, texA, u.tA);
-    gl.uniform2f(u.uRes, canvas.width, canvas.height); gl.uniform1f(u.uPx, canvas.width/canvas.clientWidth);
+    gl.uniform2f(u.uRes, canvas.width, canvas.height); gl.uniform1f(u.uPx, canvas.width/canvas.clientWidth); gl.uniform1f(u.uWide, style.width);
     gl.uniform1f(u.uT, time); gl.uniform1f(u.uFlow, time ? 1 : 0); gl.uniform1f(u.uGain, 1.15 + cam.s*.75); gl.uniform1f(u.uInk, cam.s); // the globe is exposed darker, and seen by day
     gl.uniform4fv(u['uSlot[0]'], slots.flatMap(s => [s.age, s.power, s.crowd, GROW])); gl.uniform3fv(u['uHue[0]'], hue);
     gl.bindVertexArray(vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, (SEG + 1)*2, n);
@@ -193,7 +209,8 @@ window.ARCS = kit => {
     get held() { return !!shown && by !== 'tour'; }, // the planet stands still for whoever is looking at something
     reset() { // a new planet: `order` starts with the place to show first
       hot = asked = own = turning = null; shown = null; by = ''; over = false; recent = []; rest = 0; slots.forEach(s => { s.on = false; s.power = 0; s.data = []; }); hide();
-      const h = HUES[stage.world.id] || HUES.any; hue = [...linear(h.out), ...linear(h.in)]; root.style.setProperty('--arc-out', h.out); root.style.setProperty('--arc-in', h.in);
+      try { dress(); } catch (e) { console.error('No links: their shader failed.', e); q = null; }
+      const h = stage.world.hues || HUES[stage.world.id] || HUES.any; hue = [...linear(h.out), ...linear(h.in)]; root.style.setProperty('--arc-out', h.out); root.style.setProperty('--arc-in', h.in);
       const {first, tour, places} = stage, linked = [...places].sort((a, b) => b.linkedBy.length - a.linkedBy.length).filter((p, i, all) => p.linkedBy.length > max(1, all[0].linkedBy.length*.05)); // no odd small ones
       queue = [...new Set([first, ...tour, ...linked])].filter(p => p?.d); if (!queue.length) queue = places.filter(p => p.d);
       kept = kept && find(kept.name) || null; if (kept) aim(kept, 'always');
