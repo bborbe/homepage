@@ -92,13 +92,13 @@ world({id: 'toxic', name: 'Toxic world', accent: '#c8f55a', link: '#c8f55a', kin
     uStar: [.88, 1, .6], uNebula: 1, uNeb: [...c('#051203'), ...c('#2f7a0c'), ...c('#a4e03a')], uNebForm: [2.1, .5, 1, .9],
     uTau: [.12, .04, .22], uSc: [.075, .3, .03], uAir: [.012, .05, .004], uHr: .017,
     uCloud: [.5, .26], uCloudForm: [1.8, 2.2, 1.9], uCloudDay: c('#c8d47a'), uCloudNight: [.03, .06, .012], uWall: c('#3c4a2a'), uHaze: [.05, .2, .02], uRim: [.1, .3, .05]}}),
-world({id: 'desert', name: 'Desert world', shade: '22,9,6', accent: '#ffb48a', link: '#ffb48a', kind: 2, skies: ['blackhole', 'wormhole', 'galaxy', 'jet'], clouds: [2, 1], land: [.012, .2],
-  moon: {hero: [-.95, 1.22, .3], globe: [-1.0, 1.02, .3], r: [.04, .06], colour: '#a07860'}, spots: [[-.36, .36, .86, .15], [-.3, .06, .95, .05], [.72, .4, .57, .05]], // great crater, both ends of the canyon
+world({id: 'desert', name: 'Desert world', shade: '22,9,6', accent: '#ffb48a', link: '#ffb48a', kind: 2, form: 'dome', skies: ['blackhole', 'wormhole', 'galaxy', 'jet'], clouds: [2, 1], land: [.02, 1], sun: [.6, .42],
+  moon: {hero: [-.95, 1.22, .3], globe: [-1.0, 1.02, .3], r: [.04, .06], colour: '#a07860'}, spots: [[-.36, .36, .86, .15], [-.42, .10, .90, .06], [.80, .42, .42, .05]], // great crater, both ends of the canyon
   u: {...lamps('#ffd08a', '#fff2dc', '#ffa650'),
-    uForm: [1.5, 0, 1, 0], uRelief: .1, uBump: 2, uSunK: 1.75, uVeil: .15, uMode: [0, .24, 0, 0], uRise: [2.7, .02],
-    uPal: ramp('#2c130d', '#74402c', '#a86a4c', '#c48a68', '#dcae8c', '#f2d6bc'), uFill: c('#e0a284', .85), uDusk: [1, .42, .2], uDay: [1, .9, .8],
+    uForm: [1.5, 0, 1, 0], uRelief: .16, uBump: 1.15, uSunK: 3.4, uVeil: .15, uMode: [0, .24, 0, 0], uRise: [2.7, .02],
+    uPal: ramp('#4a2015', '#8f4c30', '#bd7348', '#d49a6a', '#e6bd92', '#f6e0c4'), uFill: c('#dcb4a4', 1.35), uDusk: [1, .42, .2], uDay: [1, .9, .8],
     uStar: [1, .84, .66], uNebula: 1, uNeb: [...c('#1a0e0c'), ...c('#7a4634'), ...c('#f0b090')], uNebForm: [1.8, .54, .9, .8],
-    uTau: [.05, .1, .18], uSc: [.27, .135, .085], uAir: [.05, .024, .0145], uHr: .017, uMie: .006,
+    uTau: [.05, .1, .18], uSc: [.17, .09, .06], uAir: [.022, .012, .008], uHr: .017, uMie: .006,
     uCloud: [.7, .16], uCloudForm: [2.2, 2.6, 1.6], uCloudDay: c('#f0c09a'), uCloudNight: [.16, .06, .03], uWall: c('#8a5a42'), uHaze: [.2, .09, .05], uRim: [.28, .13, .08]}}),
 world({id: 'storm', name: 'Storm world', accent: '#c9a6ff', link: '#c9a6ff', kind: 1, skies: ['blackhole', 'galaxy', 'jet'], clouds: [5, 3], land: [.012, .2], pole: [-.1, -.3, .95], tilt: [.3, .85, .43],
   rocks: {n: 30, r0: 1.5, r1: 2.7, thick: .3, size: .028}, spots: [[.3, .4, .86, .6], [-.7, .1, .7, .5], [.2, -.7, .68, .5]],
