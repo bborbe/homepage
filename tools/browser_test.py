@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The browser test: `make browser`, or `make browser ONLY="moon not_found"` for some checks.
+"""The browser test: `make browser`, or `make browser ONLY="flight not_found"` for some checks.
 
 Serves site/ on a free port and opens it in Chromium, on the GPU if there is one. Every check
 gets a fresh browser context and also fails on any console warning or error, on any uncaught
@@ -58,6 +58,21 @@ NO_DRAWING = """() => {
 }"""
 
 
+# A division by zero reaches the shader as a number that is none, and the thing it belongs to silently disappears
+ONLY_NUMBERS = """(() => {
+  const gl = window.WebGL2RenderingContext?.prototype, told = new Set();
+  for (const name of Object.getOwnPropertyNames(gl || {}).filter(n => /^uniform(\\d|Matrix)/.test(n))) {
+    const set = gl[name];
+    gl[name] = function (...values) {
+      if (!values.slice(1).every(v => typeof v === 'object' ? [...v].every(Number.isFinite) : Number.isFinite(+v)) && !told.has(name)) {
+        told.add(name); console.error(`${document.documentElement.dataset.world}: ${name} gets a value that is no number`);
+      }
+      return set.apply(this, values);
+    };
+  }
+})()"""
+
+
 def contrast(picture):
     mean = sum(picture) / len(picture)
     return (sum((v - mean) ** 2 for v in picture) / len(picture)) ** .5
@@ -97,6 +112,7 @@ class Test:
         context.on("console", on_console)
         context.on("weberror", lambda e: self.problems.append(f"uncaught exception: {e.error}"))
         context.on("request", on_request)
+        context.add_init_script(ONLY_NUMBERS)
         page = context.new_page()
         response = page.goto(self.address + path)
         page.status = response.status
@@ -175,6 +191,8 @@ class Test:
         """The server really answers with this checkout, and like production."""
         for file in filter(Path.is_file, serve.SITE.rglob("*")):
             path = "/" + file.relative_to(serve.SITE).as_posix()
+            if "/." in path and not path.startswith("/.well-known/"):
+                continue  # .DS_Store and the like are not served
             with urllib.request.urlopen(self.address + path) as answer:
                 self.expect(answer.read() == file.read_bytes(), f"{path} is not the file of this checkout")
                 for name, value in serve.HEADERS.items():
@@ -203,6 +221,18 @@ class Test:
                 self.expect(difference(pictures[world], pictures[other]) > 3, f"{world} looks like {other}")
             page.context.close()
 
+    def check_worlds_on_phones(self):
+        """Small screens get fewer clouds, places and triangles: every world has to cope with that."""
+        if self.software:
+            return  # there check_worlds uses a window small enough
+        for world in WORLDS:
+            page = self.open(f"/?type={world}", PHONE)
+            planet(page, self.patience)
+            shown = page.evaluate(STATE)["world"]
+            self.expect(shown == world, f"{world}: the page shows {shown}")
+            self.picture(page)
+            page.context.close()
+
     def check_desktop(self):
         """1440x860: layout, buttons, accessibility."""
         page = self.open(size=DESKTOP, motion=not self.software)
@@ -214,10 +244,10 @@ class Test:
         page.click("#pause")
         self.expect({label, page.locator("#pause").inner_text()} == {"Pause", "Play"}, "Pause does not become Play")
         page.click("#pause")
+        page.click("#other")
+        self.expect("seed=" in page.url, "New planet does not put its seed into the address")
         if not self.software:  # another world takes as long as another page
-            page.click("#other")
             until(page, "document.documentElement.dataset.world !== 'earth'", "another kind of world", self.patience)
-            self.expect("seed=" in page.url, "New planet does not put its seed into the address")
             self.picture(page, unlike=before)
 
     def check_phone(self):
@@ -256,6 +286,11 @@ class Test:
             self.on_moon(page, "arrival on the moon", sameDocument=True, search="?seed=77", focus="Imprint")
             home()
             self.at_home(page, "arrival at home", sameDocument=True, search="?seed=77", scroll=scroll)
+        page.evaluate("""() => {
+          document.querySelector('footer a').click();
+          document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+        }""")
+        self.at_home(page, "turned round before the flight began", sameDocument=True, search="?seed=77", scroll=scroll)
 
     def check_direct_impressum(self):
         """/impressum opened directly shows its text, puts the planet behind it, and leads home."""

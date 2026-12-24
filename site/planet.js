@@ -893,7 +893,7 @@ function draw() {
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); form.glow?.(time);
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.CULL_FACE);
   u = use(P.cloud); cubes(u); gl.uniformMatrix3fv(u.uCl, false, cl); gl.bindVertexArray(shell.vao);
-  const N = world.clouds[small ? 1 : 0]; for (let i = 0; i < N; i++) { gl.uniform1f(u.uShell, 1.017 + i/(N-1)*.014); gl.uniform1f(u.uK, i/(N-1)); gl.drawElements(gl.TRIANGLES, shell.n, gl.UNSIGNED_INT, 0); }
+  const N = world.clouds[small ? 1 : 0]; for (let i = 0; i < N; i++) { const k = i/max(N - 1, 1); gl.uniform1f(u.uShell, 1.017 + k*.014); gl.uniform1f(u.uK, k); gl.drawElements(gl.TRIANGLES, shell.n, gl.UNSIGNED_INT, 0); }
   gl.blendFunc(gl.ONE, gl.SRC_ALPHA); u = use(P.haze); unit(0, gl.TEXTURE_CUBE_MAP, texA, u.tA); terrain(u);
   gl.disable(gl.CULL_FACE); use(P.air); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); form.over?.(time);

@@ -167,7 +167,7 @@ window.MOON = kit => {
       const speed = want ? 1/THERE : -1/HOME; v += (speed - v)*min(1, dt*9); p = clamp(p + v*dt, 0, 1); // turning round is a curve, not a jump
       if (want ? p > .88 : p < .1) show();
       if (!want && p < .8) text.hidden = true;
-    } else v = 0;
+    } else { v = 0; show(); } // show: a flight can end before its first frame
     // most visitors never come here, so the moon exists only during the trip: one face per frame, long before it comes into view
     if (p) do if (baked < 12) bake(); while (p === 1 && baked < 12);
     else if (baked) { tex.forEach(t => gl.deleteTexture(t)); tex.length = baked = 0; }
