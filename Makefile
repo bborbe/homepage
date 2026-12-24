@@ -35,7 +35,7 @@ $(VENV)/installed: tools/requirements.txt
 
 shots: setup
 	$(PYTHON) tools/shot.py docs/screenshot.jpg
-	$(PYTHON) tools/shot.py site/og.jpg --size 1200x630 --hide ".foot, #city"
+	$(PYTHON) tools/shot.py site/og.jpg --size 1200x630 --hide ".foot, #caption"
 
 repos:
 	tools/update-repos.sh

@@ -47,7 +47,7 @@ A cubemap is a texture on the six sides of a cube around the planet. Unlike a fl
 
 `populate()` looks for a part of the world with plenty of land and puts the named cities there, related ones next to each other. Then it adds a few hundred unnamed towns, so the rest is not empty. Gas giants have no ground to build on; their cities stand on floating platforms.
 
-What a place looks like is up to the *form* of the world. On most worlds it is still `forms/city.js`: every city becomes a group of towers, and roads lead to its nearest neighbours if there is not too much water in between. On the default planet that is about 16,000 boxes, all drawn with **one** instanced draw call. On the ocean world it is `forms/island.js`: places are not put on the ground, they *are* the ground. The windows are not geometry: the fragment shader decides per window whether the light is on, and fades to an average brightness when windows get smaller than a pixel. Otherwise the skyline would flicker.
+What a place looks like is up to the *form* of the world. On most worlds it is still `forms/city.js`: every city becomes a group of towers, and roads lead to its nearest neighbours if there is not too much water in between. On the default planet that is about 16,000 boxes, all drawn with **one** instanced draw call. On the ocean world it is `forms/island.js`: places are not put on the ground, they *are* the ground. On the star it is `forms/eruption.js`: a dark spot in the ground, and ribbons of plasma that rise from it. The windows are not geometry: the fragment shader decides per window whether the light is on, and fades to an average brightness when windows get smaller than a pixel. Otherwise the skyline would flicker.
 
 Finally the planet turns so that the named cities face the visitor: `start()` tries 36 rotations and keeps the best view.
 
@@ -110,7 +110,7 @@ A **world** is an entry in `worlds.js`: colours, light, sky, and the name of a f
 
 To add a world: append an entry to `worlds.js` (the comment at the top lists all fields), name its `form`, look at it with `?type=`, and add it to `WORLDS` in `tools/browser_test.py`. This changes which kind old `?seed=` links show, so do not insert it in the middle.
 
-To add a form, copy the smallest one that comes close and load it in `index.html` before `planet.js`. The file adds one function to `FORMS`. It is called when a world with this form is shown for the first time, so shaders of other forms are never compiled:
+To add a form, copy the one that comes closest and load it in `index.html` before `planet.js`. The file adds one function to `FORMS`. The page uses its name in a sentence, "Every crater is one of my repositories", so take a noun in the singular. The function is called when a world with this form is shown for the first time, so shaders of other forms are never compiled:
 
 ```js
 (window.FORMS ||= {}).crater = kit => {
@@ -130,13 +130,13 @@ Every part is optional except `build`.
 
 | Part | What it does |
 |---|---|
-| `sites` | Where places may stand. `gap`: smallest distance to the others in radians. `reach`: radius of the ground a place shapes, 0 for none. `small`: how many places there are in all, given the number of named ones. `smallGap`: distance for the small ones. `arrange(places, rnd)`: called before the bake, may move places (`d`) once more. Which heights are allowed is `land` in the world; `floats: true` allows every height and keeps the designed opening position |
+| `sites` | Where places may stand. `gap`: smallest distance to the others in radians. `reach`: radius of the ground a place shapes, 0 for none. `small`: how many places there are in all, given the number of named ones. `smallGap`: distance for the small ones. `cluster`: which share of them keeps close to another place, and how close; `[.5, .3]` if left out. `arrange(places, rnd)`: called before the bake, may move places (`d`) once more. Which heights are allowed is `land` in the world; `floats: true` allows every height and keeps the designed opening position |
 | `ground` | GLSL for the bake. Gets the direction `d` and what the world's `kind` has made there: height (`SEA` = sea level, 0 to 1) and a mark. Returns height, mark, and a third value of your own. They end up in `texA.a`, `texB.b` and `texB.r`. `kind: 6` is a smooth ball to start from. Not possible with Earth's own ground (no `kind`) |
 | `surface` | GLSL for the ground on the screen, instead of `SURF`. Everything declared in `SKIN` is there: colours of the world, light, `lit()`, `hollow()`, `high()`. Put `kit.NOISE` in front to use noise, and `kit.SLOPE` after it for `nd(p)`, noise that also returns its slope |
 | `build(places, rnd)` | Called for every new planet. Named and small places in one list; a place has `d` (direction), `size` (importance 0 to 1, only named ones), `reach`, `luck` (random 0 to 1), `name`. Set `top`, the height of its tip above the sea in planet radii: there the label points to |
 | `foot`, `front`, `orbit` | For places high above the ground. In `build`, set `foot` of a place to the height of its base: labels and links start there, and it is seen beyond the horizon. `front(cam)` returns the direction, as seen from low orbit, towards which the first place turns. `orbit: true` lets places travel only round the pole, so that a ring keeps its position |
 | `solid`, `glow`, `over` | Draw calls at three moments of a frame, see "One frame". Depth is written in `solid`, light is added in `glow`, `over` is the usual blending in front of the air. The state of blending and depth is already set; put it back if you change it |
-| `links` | How the links between places run and look: replaces parts of `ARC` in `arcs.js`, where the signatures are |
+| `links` | How the links between places run and look: `width`, `beacon` (height of the light at an end), `path` and `look`. It replaces parts of `ARC` in `arcs.js`, where the signatures are. Use `uRest` in your `path` and `look`, so that links stay in the background until somebody points at a place |
 
 In `ground` the places near `d` come nearest first:
 
@@ -179,6 +179,7 @@ The address is real: `/impressum` also works when opened directly, bookmarked or
 
 - **Sites.** `populate()` places the first city, then everything linked with it, then the tour, then the most used. So the neighbourhood of the first city is around it. Size grows with the logarithm of how often a city is used.
 - **Opening view.** `arcs.front()` says where the first city should stand: beside the links, or low in the gap between title and links on a phone, where it also lowers the horizon. `opening()` then tries 72 turns around that point and scores skyline, horizon, linked cities in sight and water. Worlds with `floats` keep their designed position and place the first city there.
+- **World first, links second.** While only the tour shows a place, its links are low, thin and faint, and just the five to the most used places are brighter. Pointing at a place, or choosing one, brings them all to full light. In GLSL that is `uRest`, 1 while nobody asks.
 - **Drawing.** All arcs and beacons are one instanced draw call. Two slots: the current city and the one fading out. Colours are in `HUES`, per kind of world, and nowhere else; the label gets them as `--arc-in` and `--arc-out`.
 - **Who is shown.** In this order: what the page asks for (`ask`), the pointer, a kept selection (`keep`), the tour. While anything but the tour is shown, the planet does not turn by itself.
 - **Label.** `spot()` measures the real label and tries places around the city until one is free. `TEXT` lists what it must not cover. If nothing is free, there is no label. On phones it stays away while the project text fills the screen.
@@ -195,7 +196,7 @@ The address is real: `/impressum` also works when opened directly, bookmarked or
 
 If it is still too slow, try in this order: smaller `FACE`, fewer cloud layers, fewer steps in `ATF` and `HAZEF`, a lower pixel ratio in `resize()`.
 
-One frame took 5 to 7 ms at 2880×1720 on an M5 Max, measured in December 2026 for every kind of world. Phones were not measured.
+One frame took 4 to 7 ms at 2880×1720 on an M5 Max, measured in December 2026 for Earth, ocean and star with a wait for the GPU after every frame. When other programs use the GPU it can be twice that. Phones were not measured.
 
 ## Where to change things
 
@@ -218,6 +219,7 @@ One frame took 5 to 7 ms at 2880×1720 on an M5 Max, measured in December 2026 f
 | Number of small places | `sites.small` of the form |
 | Size of towers | `n`, `h`, `w` in `forms/city.js` |
 | Islands, waves, beaches | `forms/island.js` |
+| Plasma, sunspots, boiling ground | `forms/eruption.js` |
 | Camera, horizon, sun | `camera()` in `planet.js` |
 | Turning speed | `spin` of the world, or .011 radians per second in `tick()` |
 | Exposure | `uExp` at the end of `draw()` |
@@ -244,7 +246,7 @@ One frame took 5 to 7 ms at 2880×1720 on an M5 Max, measured in December 2026 f
 
 `tools/check.py` reads the files, `tools/browser_test.py` opens the page in Chromium. Each check there fails on any console warning or error, any uncaught exception and any request to another host.
 
-A black canvas throws no error. The test therefore copies the planet to 48×30 pixels and asks whether there is any contrast, whether ten kinds of world give ten different pictures, and whether the lower edge is bright after landing on the moon.
+A black canvas throws no error. The test therefore copies the planet to 48×30 pixels and asks whether there is any contrast, whether every kind of world gives a different picture, and whether the lower edge is bright after landing on the moon.
 
 GitHub's runners have no GPU, so the CPU draws there and a frame takes about a second. For that case the worlds are drawn small and without animation, and the animated flight runs with drawing switched off. The moon itself is still drawn there once, after the cut that `prefers-reduced-motion` gets.
 

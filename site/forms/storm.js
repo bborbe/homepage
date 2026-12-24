@@ -1,6 +1,6 @@
-// The form "eye": a world without ground. Every place is the eye of a storm in the clouds: the bands bend round it, its
+// The form "storm": a world without ground. Every place is the eye of a storm in the clouds: the bands bend round it, its
 // wall towers over them, and inside it goes down into the dark, where lightning flickers. The most used are great storms.
-(window.FORMS ||= {}).eye = kit => {
+(window.FORMS ||= {}).storm = kit => {
 'use strict';
 const {gl, small, HEAD, NOISE, SLOPE, CAM, LIT, program, copies, use, cubes, norm} = kit;
 const WIDE = 2.3; // how far a storm stirs the bands around it, in radii of its wall

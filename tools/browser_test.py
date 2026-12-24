@@ -188,13 +188,16 @@ class Test:
         connection.close()
 
     def check_worlds(self):
-        """All ten kinds of world draw a picture, and ten different ones."""
+        """Every kind of world draws a picture, and no two look alike."""
         pictures = {}
         for world in WORLDS:
             page = self.open(f"/?type={world}", (320, 240) if self.software else (960, 600), motion=not self.software)
             planet(page, self.patience)
             shown = page.evaluate(STATE)["world"]
             self.expect(shown == world, f"{world}: the page shows {shown}")  # falls back to earth if shaders fail
+            if self.software:  # so small a window shows little more than sky; the whole globe is one screen further down
+                page.evaluate("scrollTo(0, innerHeight)")
+                page.wait_for_timeout(100)
             pictures[world] = self.picture(page)
             for other in pictures.keys() - {world}:
                 self.expect(difference(pictures[world], pictures[other]) > 3, f"{world} looks like {other}")

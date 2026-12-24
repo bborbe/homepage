@@ -131,8 +131,8 @@ return {
     let u = use(ring); lane(u); gl.uniform2f(u.uRes, ...kit.size); gl.bindVertexArray(belt.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, (SIDES + 1)*2, 1);
     u = use(dark); lane(u); gl.bindVertexArray(shades.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, shades.n);
   },
-  links: {path: `vec3 route(vec3 a,vec3 b,float t,float th,float ph){ // over the ring, from moon to moon
+  links: {beacon: .35, path: `vec3 route(vec3 a,vec3 b,float t,float th,float ph){ // over the ring, from moon to moon
  float x=dot(normalize(a),normalize(b)),w=acos(clamp(x,-1.,1.)),s=max(sin(w),1e-3);vec3 d=normalize((sin((1.-t)*w)*normalize(a)+sin(t*w)*normalize(b))/s);
- return d*mix(length(a),length(b),t)+vec3(0,1,0)*t*(1.-t)*(.10+.5*min(w,1.2)*(.4+.6*ph));}`},
+ return d*mix(length(a),length(b),t)+vec3(0,1,0)*t*(1.-t)*(.10+.5*min(w,1.2)*(.4+.6*ph))*mix(1.,.4,uRest);}`},
 };
 };
