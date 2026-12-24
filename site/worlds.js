@@ -22,6 +22,7 @@ const ramp = (...stops) => stops.flatMap(s => c(s)); // six stops, low ground (o
    moon         position from low orbit and from far away, radius, colour
    halo         band standing on the horizon: kind 0 loops of fire, 1 aurora, 2 electric shell; tall; pole and wide = the ring it closes to from afar; dim = darker behind the title
    beam         light through both poles: long, wide
+   caps         four colours the mushrooms glow in
    spots        storms (aurora: the third is the mountain; desert: crater and canyon): [x, y, z as seen from low orbit, size]; eye = the first is a great storm that no city may cover
    sun          turns the sun in low orbit: to the right, and up from the horizon, in radians
    skies        which phenomena may stand in its sky: [] none, left out = all
@@ -85,15 +86,15 @@ world({id: 'ringed', name: 'Ringed giant', shade: '16,11,6', accent: '#f5d98c', 
     uStar: [1, .9, .7], uNebula: 1, uNeb: [...c('#08080d'), ...c('#2c2723'), ...c('#8d7650')], uNebForm: [1.6, .6, 1, .1],
     uTau: [.03, .06, .12], uSc: [.17, .13, .065], uAir: [.032, .022, .009], uHr: .012,
     uWall: c('#9a8a6a'), uHaze: [.14, .1, .04], uRim: [.26, .2, .1], uRockC: c('#7a6c5c')}}),
-world({id: 'toxic', name: 'Toxic world', accent: '#c8f55a', link: '#c8f55a', kind: 0, skies: [], clouds: [3, 2],
-  moon: {hero: [.78, 1.32, .42], globe: [.93, .92, .6], r: [.05, .08], colour: '#9fae6a'}, spots: [[.3, .4, .86, .5], [-.7, .1, .7, .4], [.2, -.7, .68, .4]],
-  u: {...lamps('#eaff9a', '#ffffff', '#c6ff3a'),
-    uGloss: .2, uStreak: 1, uMarble: [...c('#e8bc34'), .95], uForm: [2.4, .5, .7, 1.1], uRelief: .08, uBump: 2, uSunK: 1.6, uVeil: .1, uMode: [0, .5, 1, 0], uRise: [2.6, .02],
-    uPal: ramp('#0a1e10', '#12381a', '#1f4e22', '#386020', '#5f7424', '#a89a3a'), uSea: [...c('#02170c'), ...c('#0a4422')],
-    uGlow: [...c('#1fae10', .3), ...c('#7dff1e', .6), ...c('#e6ff8a', .6)], uBeat: [.4, 0], uFill: c('#3c8a3a', .5), uDusk: [.7, .8, .12], uDay: [.95, 1, .74],
-    uStar: [.88, 1, .6], uNebula: 1, uNeb: [...c('#051203'), ...c('#2f7a0c'), ...c('#a4e03a')], uNebForm: [2.1, .5, 1, .9],
-    uTau: [.12, .04, .22], uSc: [.075, .3, .03], uAir: [.012, .05, .004], uHr: .017,
-    uCloud: [.5, .26], uCloudForm: [1.8, 2.2, 1.9], uCloudDay: c('#c8d47a'), uCloudNight: [.03, .06, .012], uWall: c('#3c4a2a'), uHaze: [.05, .2, .02], uRim: [.1, .3, .05]}}),
+world({id: 'toxic', name: 'Toxic world', accent: '#c8f55a', link: '#c8f55a', kind: 6, form: 'mushroom', skies: [], clouds: [2, 1], land: [.012, .2], sun: [.1, .1],
+  moon: {hero: [.78, 1.32, .42], globe: [.93, .92, .6], r: [.05, .08], colour: '#9fae6a'}, caps: [...c('#a6f03c'), ...c('#4cf0b4'), ...c('#f0c848'), ...c('#ff7a5a')], // light of the mushrooms
+  u: {...lamps('#d8ff7a', '#ffffff', '#c6ff3a'),
+    uForm: [1, 0, 0, 0], uRelief: .1, uBump: 1.3, uSunK: 1.6, uVeil: .3,
+    uPal: ramp('#16281a', '#4a4026', '#3a6428', '#7a8c34', '#94782c', '#d8c850'), uSea: [...c('#02170c'), ...c('#0a4422')],
+    uGlow: [...c('#2fae20', .5), ...c('#6bea18', 1), ...c('#e6ff5a', 1)], uFill: c('#a4c09a', .8), uDusk: [.9, .85, .2], uDay: [.95, 1, .74],
+    uStar: [.7, .8, .4], uNebula: 1, uNeb: [...c('#051203'), ...c('#2f7a0c'), ...c('#a4e03a')], uNebForm: [2.1, .5, 1, .9],
+    uTau: [.12, .04, .22], uSc: [.075, .3, .03], uAir: [.012, .05, .004], uHr: .02,
+    uCloud: [.55, .2], uCloudForm: [1.8, 2.2, 1.9], uCloudDay: c('#c8d47a'), uCloudNight: [.03, .06, .012], uWall: c('#3c4a2a'), uHaze: [.05, .2, .02], uRim: [.1, .3, .05]}}),
 world({id: 'desert', name: 'Desert world', shade: '22,9,6', accent: '#ffb48a', link: '#ffb48a', kind: 2, skies: ['blackhole', 'wormhole', 'galaxy', 'jet'], clouds: [2, 1], land: [.012, .2],
   moon: {hero: [-.95, 1.22, .3], globe: [-1.0, 1.02, .3], r: [.04, .06], colour: '#a07860'}, spots: [[-.36, .36, .86, .15], [-.3, .06, .95, .05], [.72, .4, .57, .05]], // great crater, both ends of the canyon
   u: {...lamps('#ffd08a', '#fff2dc', '#ffa650'),
