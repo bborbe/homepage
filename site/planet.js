@@ -973,7 +973,7 @@ const turn = (x, y) => { M = mul3(rot([0, 1, 0], x), mul3(rot([1, 0, 0], y), M))
 /* ---------- input ---------- */
 let drag = null;
 // what forms/*.js get to work with
-const kit = {gl, small, calm, HEAD, NOISE, SLOPE, CAM, LIT, GROUND, AIR, program, buffer, copies, apart, unit, use, cubes, random, heightAt, norm, dot, mix, get world() { return world; }, get cam() { return cam; }, get size() { return [W, H]; }};
+const kit = {gl, small, calm, HEAD, NOISE, SLOPE, CAM, LIT, GROUND, AIR, program, buffer, copies, apart, unit, use, cubes, random, heightAt, norm, dot, mix, turned: d => app(M, d), get world() { return world; }, get cam() { return cam; }, get size() { return [W, H]; }};
 // the flight to the moon and the Impressum there, see moon.js; null leaves the plain link
 const travel = window.MOON?.({gl, canvas, calm, small, HEAD, NOISE, FACEDIR, FSQ, CAM, program, cubemap, unit, use, mesh, empty, wake});
 // what the choice of a place needs to know, always as it is right now

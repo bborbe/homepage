@@ -154,6 +154,7 @@ Good to know:
 - `uBump: 1` is the true slope. More exaggerates the light, not the shape.
 - In low orbit the sun stands on the horizon and what you see is lit by `uFill` from the upper left. `sun: [aside, rise]` in the world lifts the sun, which gives daylight.
 - `kit.copies(shape, sizes, rows, rowSizes)` makes one instanced draw call and deletes it with the planet. Things drawn in `solid` stand in front of the air: call `air()` from `kit.AIR` to give them some.
+- `kit.turned(d)` turns a direction from the space of the planet into that of the camera.
 - `kit.use(program)` sets camera, sun and all settings of the world. Set only what is your own.
 - Look at the hero view, the whole globe (scroll down) and 390x844, in colour and in grey.
 
