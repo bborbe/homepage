@@ -1,0 +1,6 @@
+__pycache__/
+.venv/
+shots/
+node_modules/
+.DS_Store
+*.log
