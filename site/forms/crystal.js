@@ -47,6 +47,7 @@ void main(){vec3 D=normalize(d);vec4 a=texture(tA,D),b=texture(tB,D);float px=le
 // iD: foot, iB: direction and angle of the lean, height, width; iC: turn, luck, strength of the light inside
 const CRYSTAL_V = HEAD + CAM + `layout(location=0) in vec4 aP;layout(location=1) in vec3 iD;layout(location=2) in vec4 iB;layout(location=3) in vec3 iC;uniform samplerCube tA;
 out vec3 w,l;out vec2 e;flat out vec3 X,Y,Z,id;flat out vec2 size;
+invariant gl_Position;
 float rnd(float x){return fract(sin(x*12.7+iC.y*311.)*917.3);}
 void main(){vec3 D=normalize(iD),t=normalize(cross(vec3(.02,1,.01),D)),b=cross(D,t),A=normalize(D*cos(iB.y)+(t*cos(iB.x)+b*sin(iB.x))*sin(iB.y));
  vec3 x=normalize(cross(A,abs(A.y)<.9?vec3(0,1,0):vec3(1,0,0))),z=cross(A,x);float c=cos(iC.x),s=sin(iC.x);vec3 u=x*c+z*s;z=z*c-x*s;x=u;
@@ -83,7 +84,7 @@ void main(){vec3 v=normalize(w-uEye),U=normalize(w),N=normalize(cross(dFdx(w),dF
 // six sides and six faces of the tip; corner, ring, then place across the face (-1 to 1) and distance to the shoulder
 const shape = []; for (let i = 0; i < 6; i++) { const j = i + 1, side = (c, ring, across, below) => shape.push(c % 6, ring, across, below);
   side(i,0,-1,1); side(j,0,1,1); side(j,1,1,0); side(i,0,-1,1); side(j,1,1,0); side(i,1,-1,0); side(i,1,-1,0); side(j,1,1,0); side(i,2,0,1); }
-const crystal = program(CRYSTAL_V, CRYSTAL_F); let crystals;
+const crystal = program(CRYSTAL_V, CRYSTAL_F), outline = program(CRYSTAL_V, HEAD + 'out vec4 o;void main(){o=vec4(0);}'); let crystals;
 function build(places, rnd) {
   const rows = [], add = (p, away, turn, tilt, height, width, shine) => {
     const d = p.d, e = norm([d[2], .001, -d[0]]), k = [d[1]*e[2]-d[2]*e[1], d[2]*e[0]-d[0]*e[2], d[0]*e[1]-d[1]*e[0]]; // two directions along the ground, as in the shader
@@ -102,8 +103,9 @@ return {
   sites: {reach: p => p.name ? .026 + .06*p.size : .014, gap: p => .056 + .10*p.size, small: named => named + 190, smallGap: .04},
   ground, surface, build,
   solid(time) {
-    const u = use(crystal); cubes(u); gl.uniform1f(u.uT, time); gl.uniform3f(u.uSeed, 3, 5, 7);
-    gl.bindVertexArray(crystals.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 54, crystals.n);
+    const all = () => { gl.bindVertexArray(crystals.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 54, crystals.n); };
+    gl.colorMask(false, false, false, false); cubes(use(outline)); all(); gl.colorMask(true, true, true, true); // depth first: only what is seen is worth computing
+    const u = use(crystal); cubes(u); gl.uniform1f(u.uT, time); gl.uniform3f(u.uSeed, 3, 5, 7); all();
   },
 };
 };
