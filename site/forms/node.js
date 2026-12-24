@@ -96,7 +96,7 @@ function build(places, rnd) {
     const put = (x, h, y, bevel, low) => verts.push(x, h, y, bevel, low, ...d, lift, luck, p?.name ? 1 : 0);
     put(0, 0, 0, 0, 0); for (const [k, h, b, low] of [[tight*.9, 0, 0, 0], [tight*.9, 0, .4, 0], [tight, -.0035, 1, 0], [tight*.97, -.016, 1, .7], [tight*.8, -.022, 1, 1]]) corners.forEach(([x, y]) => put(x*k, h, y*k, b, low));
     for (let i = 0; i < n; i++) { const j = (i + 1) % n; index.push(first, first + 1 + i, first + 1 + j); for (const r of [1, 2, 3]) { const a = first + 1 + r*n + i, b = first + 1 + r*n + j; index.push(a, a + n, b, b, a + n, b + n); } }
-    if (p) p.deck = lift;
+    if (p) p.deck = p.foot = lift;
   }
   for (const p of places) {
     if (!p.name) continue; const open = mouth(p), hoop = (h, r, w, t, turn) => hoops.push(...p.d, h, r, w, t, turn);

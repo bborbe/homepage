@@ -689,7 +689,7 @@ function populate() {
     const near1 = cities.length && rnd() < together ? cities[floor(rnd()*cities.length)].d : null;
     const d = place(near1 ? () => near(near1, around) : ball, smallGap); if (d) cities.push({d, w: rnd() < .22 ? .55 + rnd()*.4 : .2 + rnd()*.28});
   }
-  const luck = random(seed ^ 0x3c6ef372); for (const c of cities) { c.luck = luck(); c.reach = wide(c); c.top = c.foot = world.u.uLift || 0; }
+  const luck = random(seed ^ 0x3c6ef372); for (const c of cities) { c.luck = luck(); c.reach = wide(c); c.top = c.foot = world.u.uLift || 0; c.tip = null; }
   form.sites?.arrange?.(cities, rnd);
   register(); if (form.ground) survey();
   // light density map
@@ -955,11 +955,12 @@ function hidden(p) { // beyond the horizon, or behind the camera; what floats hi
   const e = cam.eye[2]; if (dot([p[0], p[1], p[2] - e], cam.F) < .04) return true;
   return p[2]*e < 1.03 && Math.hypot(p[0], p[1]) < (e - p[2])/sqrt(e*e - 1)*1.02;
 }
+const base = c => form.foot?.(c) ?? c.foot; // how high above the sea a place starts; pieces of a broken world move
 function project(c, foot) {
   if (realm) return realm.project(c, foot);
   const p = app(M, c.d);
-  if (hidden(p.map(x => x*(1 + c.foot)))) return null;
-  const [x, y] = screen(p, foot ? 1.004 + c.foot : 1.006 + c.top); return [x*canvas.clientWidth, y*canvas.clientHeight];
+  const low = base(c); if (hidden(p.map(x => x*(1 + low)))) return null;
+  const [x, y] = screen(p, foot ? 1.004 + low : 1.006 + c.top + low - c.foot); return [x*canvas.clientWidth, y*canvas.clientHeight];
 }
 function at(x, y, only) { // the place under a point: its whole skyline counts, not only the ground
   if (!cam || travel?.away) return null;
@@ -1017,7 +1018,7 @@ const kit = {gl, canvas, small, calm, HEAD, NOISE, SLOPE, CAM, LIT, GROUND, NOON
 // the flight to the moon and the Impressum there, see moon.js; null leaves the plain link
 const travel = window.MOON?.({gl, canvas, calm, small, HEAD, NOISE, FACEDIR, FSQ, CAM, NOON, program, cubemap, unit, use, mesh, empty, wake});
 // what the choice of a place needs to know, always as it is right now
-const stage = {first, tour, places, facing, face, front: [.6, .69, .2], get cam() { return cam; }, get world() { return world; }, get view() { return view; }, get links() { return form?.links; }, get texA() { return texA; }, get running() { return running; }, get drag() { return drag; }, get pointer() { return drag ? null : pointer; }, get away() { return !!travel?.away; }};
+const stage = {first, tour, places, facing, face, foot: base, front: [.6, .69, .2], get cam() { return cam; }, get world() { return world; }, get view() { return view; }, get links() { return form?.links; }, get texA() { return texA; }, get running() { return running; }, get drag() { return drag; }, get pointer() { return drag ? null : pointer; }, get away() { return !!travel?.away; }};
 const arcs = window.ARCS?.({gl, canvas, calm, stage, HEAD, CAM, NOON, program, attrib, unit, use, project, at, wake});
 canvas.addEventListener('pointerdown', e => {
   if (drag) { dragged = true; return; } // a second finger: whatever this becomes, it is no tap

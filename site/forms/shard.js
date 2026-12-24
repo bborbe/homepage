@@ -96,6 +96,11 @@ return {
     const u = use(piece); gl.uniform1f(u.uT, time); gl.uniform3f(u.uSeed, 3.1, 7.7, 5.3);
     gl.bindVertexArray(shape.vao); gl.drawElementsInstanced(gl.TRIANGLES, shape.count, gl.UNSIGNED_INT, 0, 1);
   },
+  // the vertex shader does the same: near the visitor pieces stay low
+  foot(p) {
+    const eye = kit.cam.eye, far = hypot(...eye), ease = (a, b, x) => { const t = min(max((x - a)/(b - a), 0), 1); return t*t*(3 - 2*t); };
+    const low = ease(.8, .95, dot(kit.turned(p.d), eye)/far)*ease(1.8, 1.5, far); return p.foot + (min(p.foot, .15) - p.foot)*low;
+  },
   links: {beacon: .5, path: `vec3 route(vec3 a,vec3 b,float t,float th,float ph){ // from piece to piece, over the gaps
  float x=dot(normalize(a),normalize(b)),w=acos(clamp(x,-1.,1.)),s=max(sin(w),1e-3);vec3 d=(sin((1.-t)*w)*normalize(a)+sin(t*w)*normalize(b))/s;
  return normalize(d)*(mix(length(a),length(b),t)+.012+min(w*(.12+.12*ph),.17)*mix(1.,.5,uRest)*4.*t*(1.-t));}`},

@@ -74,7 +74,7 @@ window.MOON = kit => {
     text.inert = true; root.classList.add('flying');
     if (moon) text.hidden = true;
     if (shown === want) shown = !want; // turned round before anything was shown
-    if (calm.matches) { p = want ? 1 : 0; v = 0; show(); }
+    if (calm.matches || gl.isContextLost()) { p = want ? 1 : 0; v = 0; show(); }
     wake();
   }
   const url = path => path + search;

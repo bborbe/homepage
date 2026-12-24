@@ -119,6 +119,24 @@ ONLY_NUMBERS = """(() => {
 })()"""
 
 
+# How many pixels of 480x300 change with the links. They are the only strips of 130 corners, so they can be left out alone
+LINKS = """async () => {
+  const gl = WebGL2RenderingContext.prototype, draw = gl.drawArraysInstanced, planet = document.getElementById('planet');
+  const picture = () => new Promise(done => {
+    dispatchEvent(new Event('resize'));
+    requestAnimationFrame(() => {
+      const c = Object.assign(document.createElement('canvas'), {width: 480, height: 300}).getContext('2d');
+      c.drawImage(planet, 0, 0, 480, 300); done(c.getImageData(0, 0, 480, 300).data);
+    });
+  });
+  const all = await picture();
+  gl.drawArraysInstanced = function (mode, first, count, n) { if (mode !== this.TRIANGLE_STRIP || count !== 130) draw.call(this, mode, first, count, n); };
+  const none = await picture(); gl.drawArraysInstanced = draw;
+  let changed = 0; for (let i = 0; i < all.length; i += 4) if (Math.abs(all[i] - none[i]) + Math.abs(all[i+1] - none[i+1]) + Math.abs(all[i+2] - none[i+2]) > 40) changed++;
+  return changed;
+}"""
+
+
 def contrast(picture):
     mean = sum(picture) / len(picture)
     return (sum((v - mean) ** 2 for v in picture) / len(picture)) ** .5
@@ -430,6 +448,38 @@ class Test:
                     page.wait_for_timeout(200)
                     self.readable(page, f"{world} {size[0]}x{size[1]}, {screens} screens down", spare=12)
                 page.context.close()
+
+    def check_links(self):
+        """The links of a place are visible on every world, in low orbit and from afar."""
+        if self.software:
+            return
+        for world in WORLDS:
+            page = self.open(f"/?type={world}&sky=none&city=agent", motion=False)
+            planet(page, self.patience)
+            for screens, least in ((0, 4000), (1.05, 1000)):
+                page.evaluate("screens => scrollTo(0, innerHeight * screens)", screens)
+                page.wait_for_timeout(300)
+                changed = page.evaluate(LINKS)
+                self.expect(changed > least, f"{world}, {screens} screens down: the links change only {changed} pixels")
+            page.context.close()
+
+    def check_history(self):
+        """A world looks the same whatever was shown before: "New planet" leaves nothing behind."""
+        if self.software:
+            return
+        page = self.open("/?type=ringed", motion=False)
+        planet(page, self.patience)
+        for _ in WORLDS:
+            before = page.url
+            page.click("#other")
+            until(page, f"location.href !== {before!r} && document.documentElement.classList.contains('live')", "another world", self.patience)
+            page.wait_for_timeout(500)
+            fresh = self.open(page.url[len(self.address):], motion=False)
+            planet(fresh, self.patience)
+            fresh.wait_for_timeout(500)
+            differs = difference(self.picture(page), self.picture(fresh))
+            self.expect(differs < 1, f"{page.evaluate(STATE)['world']} at {urlsplit(page.url).query} depends on the worlds before it: {differs:.1f}")
+            fresh.context.close()
 
     def check_small_windows(self):
         """The switch for the theme never touches the name."""

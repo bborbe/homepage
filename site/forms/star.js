@@ -23,7 +23,7 @@ const RADIUS = 2.4, WIND = 3.3, EDGE = 1.12; // WIND: how tightly the arms are w
   let bodies = [], suns = 0;
   // A site is a point in an arm. Every place takes the free site closest to those it belongs to.
   function settle(seed) {
-    const rnd = random(seed), gauss = () => rnd() + rnd() + rnd() - 1.5, n = order.length, tight = min(1, sqrt(240/max(n, 1))), home = new Map(), taken = []; order.forEach(p => { p.d = null; });
+    const rnd = random(seed), gauss = () => rnd() + rnd() + rnd() - 1.5, n = order.length, tight = min(1, sqrt(240/max(n, 1))), home = new Map(), taken = []; order.forEach(p => { p.d = null; p.foot = p.top = 0; });
     const site = (r, arm) => { const a = armAngle(r) + arm*PI/2 + gauss()*(arm % 2 ? .2 : .42); return [cos(a)*r*RADIUS, gauss()*.07, sin(a)*r*RADIUS]; };
     let sites = Array.from({length: max(5000, n*8)}, () => site(.24 + .68*rnd()**.8, rnd() < .8 ? 2*floor(rnd()*2) : 1 + 2*floor(rnd()*2)));
     const start = site(.55, 0), most = log(1 + max(1, ...order.map(p => p.linkedBy.length)));
@@ -177,7 +177,7 @@ const RADIUS = 2.4, WIND = 3.3, EDGE = 1.12; // WIND: how tightly the arms are w
     camera, step, prepare, draw, project, links: LINKS,
     get still() { return M; }, // the stars in the background turn with the galaxy
     start(seed) { turned = lift = 0; drift = [0, 0, 0]; speed = [0, 0, 0]; goal = [0, 0, 0]; wanted = null; bake(seed); settle(seed); circles(); first = (order[0]?.d) || null; if (first) turned = Math.atan2(first[2], first[0]); },
-    turn(x, y) { turned += x; lift = clamp(lift + y, -.9, 1.2); },
+    turn(x, y) { wanted = null; turned += x; lift = clamp(lift + y, -.9, 1.2); },
     facing(c) { const q = see(c.d, cam.eye); return q && q[0] > .02 && q[0] < .98 && q[1] > .02 && q[1] < .98 ? 1 : -1; },
     face(c, k) { wanted = c; goal = approach(c, 1, true); if (k === 1) { drift = [...goal]; return 0; } return Math.hypot(...add(goal, drift, -1)); },
   };

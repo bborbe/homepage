@@ -62,7 +62,6 @@ void main(){vec3 D=normalize(d);vec4 a=texture(tA,D),b=texture(tB,D);float px=le
   foam=max(foam,smoothstep(.80,.92,vn(D*340.+uT*.03)*.6+n2*.4)*.35*step(.02,off));
   foam*=1.-.75*smoothstep(.0005,.0018,px); // from afar only a hint of it
   c=mix(c,vec3(.62,.68,.7)*(sun*max(mu+.1,0.)*shade+sky*1.1),clamp(foam,0.,.92));
-  if(sea<1.){c=mix(c*0.+c,c,sea);}
  }
  o=vec4(c,1);}`;
 

@@ -26,14 +26,14 @@ const ARC = {
   width: 1, beacon: 1, // width of the line, height of the light at its end
   day: 1, ring: 0, // how much the whole view from afar is lit by day; 1 if the ends are closed rings instead of beacons
   // uRest is 1 while nobody points at anything: then links stay low, thin and faint, so that the world comes first
-  // from a to b, both on the ground: t runs from 0 to 1, th is the angle between them, ph a random number per link; the result is in the space of the planet
+  // from a to b, longer than 1 if the place stands above the sea: t runs from 0 to 1, th is the angle between them, ph a random number per link; the result is in the space of the planet
   path: `vec3 route(vec3 a,vec3 b,float t,float th,float ph){
  // great circle, a little to one side so that arcs to the same region fan out, higher the further it goes
- float s=max(sin(th),1e-4);vec3 d=(sin((1.-t)*th)*a+sin(t*th)*b)/s;
+ float ha=foot(a),hb=foot(b),s=max(sin(th),1e-4);a=normalize(a);b=normalize(b);vec3 d=(sin((1.-t)*th)*a+sin(t*th)*b)/s;
  d=normalize(d+cross(a,b)/s*sin(t*3.1416)*(ph-.5)*th*.2);
- return d*(mix(ground(a),ground(b),t)+.004+min(th*(.13+.12*ph),.19)*mix(1.,.6,uRest)*4.*t*(1.-t));}`,
+ return d*(mix(ha,hb,t)+.004+min(th*(.13+.12*ph),.19)*mix(1.,.6,uRest)*4.*t*(1.-t));}`,
   // the light at the end of a link and at the place itself (own): t runs from 0 to 1, b is the `tip` of the place, if it has one
-  ends: `vec3 ends(vec3 a,vec3 b,float t,bool own){return uM*a*(ground(a)+t*(own?.13:.05)*uBeacon);}`, // stands upright
+  ends: `vec3 ends(vec3 a,vec3 b,float t,bool own){return uM*normalize(a)*(foot(a)+t*(own?.13:.05)*uBeacon);}`, // stands upright
   // c is the colour, q 0 where the light starts and 1 where it arrives, e -1 to 1 across, head a running pulse, base the steady light, crowd 1 for a place with very many links
   // the result is light and how much it covers, both multiplied by the cover
   look: `vec4 look(vec3 c,float q,float e,float ph,float len,float head,float base,float crowd){float line=exp(-e*e*13.),soft=exp(-e*e*2.6)*(1.-e*e);
@@ -44,10 +44,11 @@ layout(location=0) in vec2 aP;layout(location=1) in vec4 iA;layout(location=2) i
 uniform samplerCube tA;uniform vec2 uRes;uniform float uLift,uPx,uWide,uBeacon,uT,uRest,uRing;
 out float at,e;flat out float kind,slot,ph,len,rank;
 float ground(vec3 d){return 1.+uLift+RELIEF*(max(textureLod(tA,d,1.).a,SEA)-SEA);}
+float foot(vec3 a){return max(ground(a),length(a)+uLift);} // where a link starts: on the ground, or on what floats above it
 ` + path + '\n' + ends + `
 vec3 path(float t){vec3 a=iA.xyz,b=iB.xyz;
  if(kind>1.5)return ends(a,b,t,kind>2.5);
- return uM*route(a,b,t,acos(clamp(dot(a,b),-1.,1.)),ph);}
+ return uM*route(a,b,t,acos(clamp(dot(normalize(a),normalize(b)),-1.,1.)),ph);}
 void main(){float t=at=aP.x;e=aP.y;kind=floor(iA.w);rank=fract(iA.w)*2.;slot=floor(iB.w);ph=fract(iB.w);len=distance(iA.xyz,iB.xyz);
  vec4 p=uVP*vec4(path(t),1),q=uVP*vec4(path(t+.01),1);vec2 k=normalize((q.xy/q.w-p.xy/p.w)*uRes+1e-5);
  p.xy+=vec2(-k.y,k.x)/uRes*2.*e*uPx*(kind>1.5?mix(kind>2.5?13.:7.,3.2,uRing):4.5*uWide)*mix(1.,.55+.25*rank,uRest)*p.w;gl_Position=p;}`;
@@ -94,7 +95,7 @@ window.ARCS = kit => {
   }
   function light(place) { // fill the free slot; kinds: 0 uses, 1 used by, 2 beacon, 3 beacon of the place itself
     slots[current].on = false; current ^= 1;
-    const stand = p => p.d.map(x => x*(1 + (p.foot || 0) - (stage.world.u.uLift || 0))); // longer than 1 if the place floats above the ground
+    const stand = p => p.d.map(x => x*(1 + stage.foot(p) - (stage.world.u.uLift || 0))); // longer than 1 if the place floats above the ground
     const s = slots[current], data = s.data = [], a = place?.d && stand(place); s.age = s.power = 0; s.on = !!place; if (!place) return;
     const ends = [...place.links.map(p => [p, 0]), ...place.linkedBy.map(p => [p, 1])].filter(([p]) => p.d); // never an arc to nowhere
     const best = new Set([...ends].sort(([p], [r]) => r.size - p.size).slice(0, 5)); // the strongest few stay visible while nobody asks
