@@ -103,7 +103,7 @@ footer a:hover{color:var(--lamp)}
  .hero::after,[data-world]:not([data-world=earth]) .hero::after{top:51svh;bottom:0;height:auto;width:100%;background:linear-gradient(transparent,rgba(3,7,16,.82) 24%);mask-image:none}
  .guide{max-width:none}
  [data-world]:not([data-world=earth]) header::before{left:calc(-1*var(--pad));width:100vw;top:-60px;bottom:-60px;background:linear-gradient(rgba(var(--shade),.66),rgba(var(--shade),.74) 74%,transparent)}
- section::before{width:100%;background:rgba(3,7,16,.66)}
+ section::before{width:100%;background:rgba(3,7,16,.7)}
 }
 @media(max-height:620px) and (min-width:761px){.hero{gap:14vh}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
