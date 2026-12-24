@@ -487,7 +487,8 @@ canvas.addEventListener('pointermove', e => {
   if (drag) { const k = mix(.0011, .0042, cam ? cam.s : 0), x = (e.clientX - drag[0])*k, y = (e.clientY - drag[1])*k; if (Math.abs(x) + Math.abs(y) > k*3) dragged = true; if (dragged) { turn(x, y); spin = [x, y]; drag = pointer; } }
   wake();
 });
-const drop = e => { if (drag && !dragged && e.type === 'pointerup' && hot) tag.click(); drag = null; dragged = false; if (e.pointerType !== 'mouse') pointer = null; wake(); };
+const drop = e => { if (drag && !dragged && e.type === 'pointerup') { pointer = [e.clientX, e.clientY]; label(); if (hot) tag.click(); } // a quick tap ends before the next frame
+  drag = null; dragged = false; if (e.pointerType !== 'mouse') pointer = null; wake(); };
 canvas.addEventListener('pointerup', drop); canvas.addEventListener('pointercancel', drop);
 canvas.addEventListener('pointerleave', () => { pointer = null; wake(); });
 addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !calm.matches) aim = [e.clientX/innerWidth*2 - 1, 1 - e.clientY/innerHeight*2]; }, {passive: true});
