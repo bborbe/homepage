@@ -1,0 +1,22 @@
+# Opts this repo into maintainer-bot behaviors. Read per-repo by the maintainer agents.
+#
+# changelog: from-commits: the release builds its version section from the commit
+# subjects since the last tag, so nobody writes changelog bullets by hand.
+#
+# release.autoRelease: when master has moved, the github-releaser adds the version
+# section, commits, tags and pushes. A release does not deploy: the web server pins
+# a commit of this repo in its own configuration.
+#
+# prReviewer.autoApprove: the pr-reviewer's "approve" verdict lands as an APPROVE
+# review (counts toward branch protection) instead of a COMMENT.
+#
+# autoMerge.trivial: trivial PRs merge without a human. The do-not-merge required
+# check still blocks any labelled PR.
+changelog: from-commits
+release:
+  autoRelease: true
+  changelogRewrite: false
+prReviewer:
+  autoApprove: true
+autoMerge:
+  trivial: true
