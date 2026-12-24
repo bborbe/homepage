@@ -222,6 +222,9 @@ class Test:
         page = self.open(size=PHONE, motion=False)
         planet(page, self.patience)
         self.fits(page, PHONE)
+        # phones widen the whole page when anything reaches past the edge, desktop browsers hide it
+        wide = page.evaluate("document.documentElement.scrollWidth")
+        self.expect(wide <= PHONE[0], f"the page is {wide} px wide on a {PHONE[0]} px screen")
         before = self.picture(page)
         self.expect(page.locator("#pause").inner_text() == "Play", "the planet turns in spite of reduced motion")
         self.expect(difference(before, page.evaluate(PICTURE)) == 0, "the picture moves in spite of reduced motion")

@@ -2,7 +2,7 @@
 /* label and connections; arcs.js sets --arc-in and --arc-out for the world in view, the same colours as its arcs */
 :root{--label:rgba(3,8,18,.86);--label-line:rgba(160,205,240,.28);--label-ink:var(--ink);--label-soft:#c3d2e0;--arc-in:#ffb964;--arc-out:#6fdcff}
 *{box-sizing:border-box;min-width:0}
-html{background:var(--space)}
+html{background:var(--space);overflow-x:clip} /* soft shades reach past the edge; phones would widen the page */
 body{margin:0;color:var(--ink);font:400 17px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
 a{color:inherit;text-decoration:none}
 :focus-visible{outline:2px solid var(--lamp);outline-offset:4px;border-radius:3px}
