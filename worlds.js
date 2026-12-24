@@ -10,15 +10,17 @@ const ramp = (...stops) => stops.flatMap(s => c(s)); // six stops, low ground (o
    id, name     ?type=id, and the name shown on the page
    accent, link CSS colours for hover and footer link
    shade        r,g,b of the darkening behind text; warm on warm worlds, or yellow turns olive
-   kind         shape of the ground in FORMS: 0 land and sea, 1 cracked rock, 2 craters and canyons, 3 gas bands, 4 ice; none = Earth
+   kind         shape of the ground in FORMS: 0 land and sea, 1 cracked rock, 2 craters and canyons, 3 gas bands, 4 ice, 5 star; none = Earth
    floats       no ground: cities are platforms, `lift` above the surface
    land         height range above sea level where cities may stand
    clouds       number of cloud shells (desktop, phone)
    pole, tilt   spin and ring axis seen from low orbit, and from far away
-   ring         inner and outer radius, rag = how broken it is, k = brightness, near = its share left in low orbit (it passes behind the title)
+   ring         inner and outer radius, rag = 0 whole, 1 broken, 2 dust, k = brightness, near = its share left in low orbit (it passes behind the title)
    rocks        n, r0, r1 (orbit), thick, size
    moon         position from low orbit and from far away, radius, colour
-   spots        storms (desert: crater and canyon): [x, y, z as seen from low orbit, size]; eye = the first is a great storm that no city may cover
+   halo         band standing on the horizon: kind 0 loops of fire, 1 aurora, 2 electric shell; tall; pole and wide = the ring it closes to from afar; dim = darker behind the title
+   beam         light through both poles: long, wide
+   spots        storms (aurora: the third is the mountain; desert: crater and canyon): [x, y, z as seen from low orbit, size]; eye = the first is a great storm that no city may cover
    u            shader settings, see the comments in world() below */
 const earth = {
   id: 'earth', name: 'Earthlike world', accent: '#ffb866', link: '#8fd0ff', clouds: [7, 4], land: [.008, .11],
@@ -27,7 +29,7 @@ const earth = {
     uHr: .0125, uTau: [.026, .07, .15], uSc: [.022, .095, .33], uAir: [.0016, .0125, .036], uMie: .0085, uVeil: 1,
     uCloudDay: [1, 1, 1], uCloudNight: [.034, .082, .135], uCloudLamp: [1, .5, .18], uCloud: [.38, .42],
     uWall: [.05, .062, .08], uWin: [1, .55, .2], uWin2: [.75, .88, 1], uBase: [1, .5, .17], uHaze: [.02, .09, .2], uRim: [.05, .14, .28],
-    uRoad: [.42, .197, .059], uPulse: [1, .83, .6], uLift: 0,
+    uRoad: [.42, .197, .059], uPulse: [1, .83, .6], uLift: 0, uFlare: 0,
   },
 };
 const lamps = (win, win2, base, k = 1) => ({uWin: c(win, k), uWin2: c(win2, k), uBase: c(base, k), uRoad: c(base, .42 * k), uPulse: c(win2, k), uCloudLamp: c(base), uLamp: c(base, k), uLamp2: c(win, k)});
@@ -35,10 +37,11 @@ const world = w => ({...earth, ...w, u: {
   // uFill lights the night side, uVeil is how much air glow stays over the disc (1 = all), uNeb* the smoke behind the planet,
   // uBeat: slow pulse of the glow, lightning; uGlowCap: brightest glow, how much finer cracks are close up; uCloud: threshold (higher = fewer clouds), opacity; uCyclone: spiral storms, uStreak: marbled streaks instead of clouds, uMarble: their colour and strength on the ground
   // form: feature size, sea level or contrast, mountain height or turbulence, storm twist
+  // uSelf: light of the ground itself; uPeak: height of the mountain; uHalo: three colours for halo and beam; uFlare: rays around the sun
   // uCracks: share of main cracks, share of side cracks, hairlines, bright nodes; uNebDark: how much of the smoke is kept away from the name
   uCyclone: 0, uStreak: 0, uForm: [1.75, .505, .55, 0], uBump: 2.2, uCloudForm: [2.6, 1.9, 2.4],
   // mode: palette follows 0 height / 1 bands, noise in the palette, sea 0/1, shine (uGloss: shine of the sea)
-  uMode: [0, .3, 0, 0], uRise: [2.6, .1], uSea: [...c('#04121c'), ...c('#0b3a4a')], uGlow: [0,0,0, 0,0,0, 0,0,0], uBeat: [0, 0], uSunK: 1.9, uEmber: 0, uCracks: [.6, .5, 1, 0], uNebDark: .8, uGlowCap: [6, 1.6], uGloss: 1, uMarble: [0, 0, 0, 0], uRockC: [.2, .16, .13],
+  uMode: [0, .3, 0, 0], uRise: [2.6, .1], uSea: [...c('#04121c'), ...c('#0b3a4a')], uGlow: [0,0,0, 0,0,0, 0,0,0], uBeat: [0, 0], uSunK: 1.9, uSelf: 0, uPeak: 0, uEmber: 0, uCracks: [.6, .5, 1, 0], uNebDark: .8, uGlowCap: [6, 1.6], uGloss: 1, uMarble: [0, 0, 0, 0], uRockC: [.2, .16, .13],
   ...earth.u, uVeil: .3, ...w.u}});
 
 return [earth,
@@ -119,6 +122,41 @@ world({id: 'shattered', name: 'Shattered world', shade: '15,10,6', accent: '#ffc
     uStar: [1, .88, .66], uNebula: 1, uNeb: [...c('#120d0b'), ...c('#6b4a30'), ...c('#ffd9a0')], uNebForm: [2.4, .47, 1.1, 1],
     uTau: [.05, .08, .13], uSc: [.14, .09, .05], uAir: [.03, .018, .009], uHr: .012, uMie: .007,
     uWall: c('#4a3f36'), uHaze: [.12, .07, .035], uRim: [.28, .19, .1], uRockC: c('#6a594a')}}),
+world({id: 'sun', name: 'Star', shade: '20,5,2', accent: '#ffd9a0', link: '#ffd9a0', kind: 5, floats: true, clouds: [0, 0], skies: [],
+  halo: {kind: 0, tall: .34, dim: .8}, moon: {hero: [.3, .62, .85], globe: [.42, -.52, 1.2], r: [.03, .085], colour: '#2a1a14'},
+  u: {...lamps('#d8f4ff', '#ffffff', '#8fdcff'), uLift: .016, uRoad: c('#bfeaff', .4),
+    uForm: [1, 1, 1, 0], uBump: 1.2, uSunK: 0, uSelf: .8, uVeil: .3, uMode: [1, .1, 0, 0], uPal: ramp('#240400', '#6e1500', '#b83a02', '#ee7410', '#ffb03a', '#ffe9a8'),
+    uHalo: [...c('#ff5a0a', 1.1), ...c('#ff8a1e', 1.2), ...c('#ffe08a', 1.5)], uFill: c('#ff7a20', .1), uDusk: [1, .5, .15], uDay: [1, .6, .25],
+    uStar: [0, 0, 0], uNebula: 1, uNeb: [...c('#140502'), ...c('#5a1c06'), ...c('#c05a1a')], uNebForm: [2.2, .56, .7, .6], uNebDark: 1,
+    uTau: [.03, .12, .3], uSc: [0, 0, 0], uAir: [.13, .042, .007], uHr: .017, uMie: 0,
+    uWall: c('#2c1a12'), uHaze: [.4, .13, .02], uRim: [.3, .1, .02], uRockC: c('#1c1210')}}),
+world({id: 'asteroid', name: 'Asteroid world', shade: '8,10,16', accent: '#ffcf9a', link: '#b9d2ee', kind: 2, clouds: [3, 2], land: [.012, .2], pole: [-.42, .1, .9], tilt: [-.4, .84, .36],
+  ring: {r0: 1.36, r1: 2.4, rag: 2, k: .7, near: .5, stops: ['#2e2722', '#6e5a48', '#b89a78', '#4a3e36']}, rocks: {n: 480, r0: 1.3, r1: 2.3, thick: .2, size: .046}, spots: [[.5, .3, .8, .1], [-.6, -.3, .74, .02], [-.2, -.6, .77, .02]],
+  skies: ['blackhole', 'nebula', 'galaxy', 'clouds'],
+  u: {...lamps('#ffd9a0', '#ffffff', '#ffb060'),
+    uForm: [1.3, 0, 1, 0], uBump: 3.4, uSunK: 1.7, uVeil: .15, uMode: [0, .3, 0, .1], uRise: [2.6, .0], uFlare: 1,
+    uPal: ramp('#12161f', '#2c3442', '#4c5666', '#74808f', '#a4a8ac', '#d6d2ca'), uFill: c('#7f98bc', .55), uDusk: [1, .55, .25], uDay: [1, .93, .84],
+    uStar: [1, .66, .32], uNebula: 1, uNeb: [...c('#0a0c14'), ...c('#3a3038'), ...c('#c08a5a')], uNebForm: [1.9, .58, .9, .6],
+    uTau: [.05, .07, .1], uSc: [.10, .15, .24], uAir: [.010, .018, .034], uHr: .011,
+    uCloud: [.6, .3], uCloudForm: [2.2, 2.8, 2.6], uCloudDay: c('#c8d0da'), uCloudNight: [.05, .07, .1], uWall: c('#4a5160'), uHaze: [.07, .09, .13], uRim: [.16, .2, .28], uRockC: c('#4a3f38')}}),
+world({id: 'aurora', name: 'Aurora world', shade: '3,8,20', accent: '#8dffd6', link: '#8dffd6', kind: 0, clouds: [6, 4], land: [.006, .12], skies: [],
+  halo: {kind: 1, tall: .36, dim: .85, layers: 3, wave: .035, pole: [.05, .93, .36], wide: .5}, spots: [[0, 0, 1, 0], [0, 0, 1, 0], [.12, .3, .95, .17]],
+  u: {...lamps('#ffd9a0', '#e8fbff', '#ffb870'),
+    uForm: [2, .5, .7, 0], uBump: 2.8, uPeak: .8, uSunK: 1, uVeil: .3, uMode: [0, .3, 1, 0], uRise: [2.1, .06], uGloss: .5,
+    uPal: ramp('#0c2038', '#1a3b5e', '#4a7598', '#a9c6dc', '#eef6fc', '#ffffff'), uSea: [...c('#03101f'), ...c('#0c3a5a')],
+    uHalo: [...c('#2dffa0', .8), ...c('#12c8b0', .6), ...c('#5a6cff', .5)], uFill: c('#5aa0cc', .85), uDusk: [.55, .75, 1], uDay: [.85, .95, 1],
+    uStar: [.75, .9, 1], uNebula: 1, uNeb: [...c('#030a18'), ...c('#0a2f4a'), ...c('#1f8f8a')], uNebForm: [1.8, .56, .7, .3],
+    uTau: [.06, .05, .05], uSc: [.03, .13, .26], uAir: [.002, .024, .042], uHr: .013,
+    uCloud: [.42, .5], uCloudForm: [2.4, 2.4, 2.6], uCloudDay: c('#cfe4f6'), uCloudNight: [.035, .085, .13], uWall: c('#1d3048'), uHaze: [.02, .13, .17], uRim: [.05, .26, .28]}}),
+world({id: 'energy', name: 'Energy world', shade: '2,7,18', accent: '#9adfff', link: '#9adfff', kind: 1, clouds: [0, 0], land: [.012, .2], pole: [.36, .57, .74], tilt: [0, .998, .06], skies: ['galaxy'],
+  halo: {kind: 2, tall: .5, dim: .85}, beam: {long: 1.7, wide: .16}, rocks: {n: 110, r0: 1.35, r1: 2.6, thick: 1.5, size: .034},
+  u: {...lamps('#bff0ff', '#ffffff', '#4fc4ff'),
+    uForm: [1.4, .0036, .8, 0], uCracks: [.55, .5, .9, .7], uBump: 3, uSunK: .7, uVeil: .1, uMode: [0, .4, 0, .4], uRise: [2.7, 0], uGlowCap: [4.5, 1.6],
+    uPal: ramp('#02050c', '#050d1c', '#0a1b34', '#123054', '#235080', '#5a92bc'), uGlow: [...c('#0a5cff', .8), ...c('#2fa8ff', 2.2), ...c('#d8f6ff', 2.6)], uBeat: [.5, 0],
+    uHalo: [...c('#0a58d8', .7), ...c('#2f9cff', 1), ...c('#c8f2ff', 1.4)], uFill: c('#1f6fc8', .5), uDusk: [.3, .6, 1], uDay: [.7, .88, 1],
+    uStar: [.5, .8, 1], uNebula: 1, uNeb: [...c('#020c1e'), ...c('#0b3f7c'), ...c('#3fb0ff')], uNebForm: [2.1, .52, .8, .9],
+    uTau: [.1, .06, .03], uSc: [.012, .09, .3], uAir: [.003, .03, .08], uHr: .011,
+    uWall: c('#16283e'), uHaze: [.02, .13, .3], uRim: [.06, .3, .6], uRockC: c('#33455c')}}),
 ];
 })();
 // Every seed belongs to one kind. The default planet, 1862, is the Earthlike one.
@@ -126,3 +164,5 @@ window.WORLDS.of = seed => {
   const mix = n => { n = Math.imul(n ^ n >>> 15, 0x2c1b3c6d); n = Math.imul(n ^ n >>> 12, 0x297a2d39); return (n ^ n >>> 15) >>> 0; };
   const n = window.WORLDS.length; return window.WORLDS[(mix(seed) % n - mix(1862) % n + n) % n];
 };
+// overall brightness, the same for every world; a light theme can change these
+window.WORLDS.look = {exposure: [1.1, .62], u: {uSkyK: 1, uGlowK: 1, uBloom: .34}}; // exposure in low orbit and from afar; sky, glowing things, bloom
