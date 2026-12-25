@@ -214,6 +214,7 @@ window.ARCS = kit => {
     label.style.transform = `translate(${p[0].toFixed(1)}px,${p[1].toFixed(1)}px)`;
     for (const [k, v] of [['--x', s.left], ['--y', s.top], ['--from', min(-s.lead, 0)], ['--lead', abs(s.lead)]]) label.style.setProperty(k, v.toFixed(1) + 'px');
   }
+  canvas.addEventListener('pointerdown', fresh); // the hint of Explore goes with the first touch
   label.addEventListener('pointerenter', e => { over = e.pointerType === 'mouse'; wake(); });
   label.addEventListener('pointerleave', () => { over = false; wake(); });
 
@@ -245,7 +246,6 @@ window.ARCS = kit => {
       const p = at(x, y); if (p) { show(p, 'pointer'); tell('visit', {name: p.name, event: e}); } else if (kept) { kept = null; tell('keep', {name: null}); }
     },
     tap(x, y) { // a finger has not: the first tap selects, the label or a second tap opens
-      if (stage.exploring) fresh(); // the hint has just gone
       const p = at(x, y); if (kept && kept === shown && !label.hidden && (p === kept || at(x, y, kept))) return tell('visit', {name: kept.name});
       if (p) {
         let how = null; if (!fits(p, 'kept')) { if (!spot([0, 1].map(i => stage.front[i]*[canvas.clientWidth, root.clientHeight][i])) || far() && narrow()) { shown = undefined; return; } how = 'always'; }

@@ -39,9 +39,9 @@ document.addEventListener('planet:new', ({detail: {home = 'planet'}}) => { if (b
 /* ---------- explore ---------- */
 // On a phone the planet can have the whole screen. That is an entry of its own in the history, so the way back is the usual one.
 const root = document.documentElement, explore = $('explore'), done = $('done'); let top = 0, leaving = false, gone = false;
-function show(on) {
+function show(on, from = scrollY) { // from: where the page was, a reload knows it only from the history
   leaving = false; if (gone) on = false; if (on === root.classList.contains('explore')) return;
-  if (on) { top = history.state?.top ?? scrollY; root.classList.remove('touched'); }
+  if (on) { top = from; root.classList.remove('touched'); }
   root.classList.toggle('explore', on); done.hidden = !on; planet.explore(on);
   if (on) done.focus({preventScroll: true}); else {
     scrollTo({top, behavior: 'instant'}); explore.focus({preventScroll: true});
@@ -99,5 +99,5 @@ share.addEventListener('click', async () => {
   setTimeout(() => { share.textContent = 'Copy link'; }, 1800);
 });
 const wanted = new URLSearchParams(location.search).get('city'); if (known.has(wanted)) { chosen = wanted; planet.keep(wanted, 'always'); }
-if (history.state?.explore) show(true); // reloaded
+if (history.state?.explore) show(true, history.state.top); // reloaded
 })();
