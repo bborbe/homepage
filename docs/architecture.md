@@ -203,7 +203,7 @@ One number `p` goes from 0 (planet) to 1 (moon), and `want` says where it should
 
 The flight follows the clock, not the number of pictures: with fewer of them each one covers more of the way, up to a quarter of a second. What a slower picture leaves over adds up in `late`, and more than a second of that ends the flight at once. So a device that draws one picture a second waits about three seconds instead of a minute.
 
-The moon is baked like the planet, in the first twelve frames of a flight, and deleted after the return. Visitors who never open the Impressum do not pay for it. The fragment shader adds small craters and walks towards the sun to find their shadows.
+The moon is baked like the planet, in the first frames of a flight, and deleted after the return. Visitors who never open the Impressum do not pay for it. The fragment shader adds small craters and walks towards the sun to find their shadows.
 
 The address is real: `/impressum` also works when opened directly, bookmarked or reloaded.
 
@@ -214,7 +214,7 @@ The address is real: `/impressum` also works when opened directly, bookmarked or
 | No JavaScript, no WebGL, a shader error, or the fetch fails | Two normal pages with normal links |
 | Ctrl, Cmd or middle click | What the browser always does |
 | `prefers-reduced-motion` | A cut instead of a flight |
-| Fewer than about four pictures a second | The flight ends early, see `late` above |
+| Fewer than about three pictures a second, or a tab that was hidden meanwhile | The flight ends early, see `late` above |
 
 ## Cities, arcs and label (arcs.js)
 
@@ -226,10 +226,22 @@ The address is real: `/impressum` also works when opened directly, bookmarked or
 - **Label.** `spot()` measures the real label and tries places around the city until one is free. `TEXT` lists what it must not cover. If nothing is free, there is no label. On phones it stays away while the project text fills the screen.
 - The label can be reached with the mouse although other cities lie on the way: `heading()` ignores them while the pointer gets closer to the label.
 
+## Explore (page.js, planet.js)
+
+On a phone a finger that moves up scrolls the page, so there the planet only turns sideways. The button "Explore" gives it the whole screen: one finger turns it in every direction, two change the distance, a tap chooses a place.
+
+| Part | Where |
+|---|---|
+| Who sees what | The class `explore` on `<html>`. The texts turn invisible and keep their place, so the page is where it was afterwards |
+| Way there and back | `show()` in `page.js`. Explore is an entry of its own in the history: "Done", Escape and the Back gesture do the same, and a reload stays there |
+| Distance | `zoom` in `planet.js`, 0 to 1, takes the place of the scroll position. After the way back it glides to where the page has it |
+| Fingers | `fingers` in `planet.js`. With two of them their distance counts, and the one that stays goes on turning |
+| Hint | The text beside the buttons on wide screens. It goes with the first touch |
+
 ## When things are slow, or missing
 
 - **Slow GPU:** the median of every 45 frames is checked. Above 24 ms the resolution drops by 18 %, repeatedly if needed, down to a limit. It never goes up again, so it cannot swing back and forth.
-- **Phone:** up to 760 px the name and the four links take one line each, so that the world has about half of the first screen and its buttons are on it.
+- **Phone:** up to 760 px the name and the four links take one line each, so that the world has two thirds of the first screen and its buttons are on it. The label of the tour is only the name. "Explore" gives the planet the whole screen, see below.
 - **Small screen:** smaller cubemaps (about 38 MB instead of 150 MB for the two big ones), a coarser mesh, fewer cloud layers, half the rocks.
 - **Hidden tab:** nothing is drawn.
 - **Reduced motion:** the page starts paused and draws only when something changes. No flight, no lightning.

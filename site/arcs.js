@@ -18,7 +18,7 @@ const HUES = {
   storm: {out: '#74f0e0', in: '#ffbe6b'},
 };
 // what the label must never cover
-const TEXT = 'h1,.role,.links,.guide,main section>div,footer a';
+const TEXT = '#done,h1,.role,.links,.guide,main section>div,footer a';
 const SEG = 64, GROW = .55, FADE = .4, STAY = 7.5, REST = .8; // points per arc, then seconds
 
 // How a link runs and what it looks like. A form can bring its own `path`, `look` and `width`, see forms/ and docs/architecture.md
@@ -191,7 +191,7 @@ window.ARCS = kit => {
 
   /* ---------- label ---------- */
   let size = null, blocked = null, last = null; const fresh = () => { blocked = null; };
-  const boxes = () => blocked ||= [...document.querySelectorAll(TEXT)].map(e => e.getBoundingClientRect()).filter(r => r.width && r.bottom > 0 && r.top < innerHeight).map(r => [r.left - 10, r.top - 10, r.right + 10, r.bottom + 10]);
+  const boxes = () => blocked ||= [...document.querySelectorAll(stage.exploring ? '#done' : TEXT)].map(e => e.getBoundingClientRect()).filter(r => r.width && r.bottom > 0 && r.top < innerHeight).map(r => [r.left - 10, r.top - 10, r.right + 10, r.bottom + 10]);
   for (const what of ['scroll', 'resize']) addEventListener(what, fresh, {passive: true});
   new ResizeObserver(() => { fresh(); size = null; wake(); }).observe(document.querySelector('main')); document.fonts?.ready.then(() => { fresh(); size = null; wake(); });
   function spot([x, y]) { // where the card can stand: above the place, then higher, then below; right of it, across, then left
@@ -209,7 +209,7 @@ window.ARCS = kit => {
   const hide = () => { label.hidden = true; last = null; };
   function place() {
     canvas.style.cursor = hot && stage.pointer ? 'pointer' : 'grab';
-    const p = shown && !(narrow() && stage.cam.s > .5 && (by === 'tour' || by === 'page')) && project(shown), s = p && spot(p);
+    const p = shown && !(stage.exploring && by !== 'kept') && !(narrow() && stage.cam.s > .5 && (by === 'tour' || by === 'page')) && project(shown), s = p && spot(p);
     if (!s) return hide(); last = s; label.hidden = false;
     label.style.transform = `translate(${p[0].toFixed(1)}px,${p[1].toFixed(1)}px)`;
     for (const [k, v] of [['--x', s.left], ['--y', s.top], ['--from', min(-s.lead, 0)], ['--lead', abs(s.lead)]]) label.style.setProperty(k, v.toFixed(1) + 'px');
@@ -218,7 +218,7 @@ window.ARCS = kit => {
   label.addEventListener('pointerleave', () => { over = false; wake(); });
 
   return {
-    draw, step, place, hide,
+    draw, step, place, hide, fresh() { fresh(); size = last = null; }, // other texts are in the way now
     get shown() { return shown; }, get why() { return by; },
     get held() { return !!shown && by !== 'tour'; }, // the planet stands still for whoever is looking at something
     reset() { // a new planet: `order` starts with the place to show first

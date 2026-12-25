@@ -58,7 +58,7 @@ h1{font-size:clamp(42px,7.7vw,132px);line-height:.98;letter-spacing:-.035em;marg
 .guide p{text-wrap:balance;margin:0 0 12px;font-size:0.9375rem;line-height:1.5;color:var(--soft)}
 #controls{display:flex;gap:10px;align-items:center}
 #world{font-size:0.875rem;line-height:1.25;color:var(--lamp);padding:4px 8px;border-radius:4px;background:rgba(3,7,16,.72)}
-.guide[hidden]{display:none}
+.guide[hidden],.slim,#explore{display:none}
 button{flex:none;font:600 0.9375rem/1 Archivo,system-ui,sans-serif;color:var(--ink);background:rgba(6,16,32,.62);border:1px solid rgba(160,205,240,.34);border-radius:6px;min-height:44px;padding:0 18px;cursor:pointer}
 button:hover{border-color:var(--lamp);color:var(--lamp)}
 #pause{background:none;border-color:transparent;padding:0 10px;font-weight:400;color:var(--soft)}
@@ -98,19 +98,38 @@ footer a:hover{color:var(--lamp)}
  /* name and links take one line each: the world gets the rest of the first screen, with its buttons on it */
  h1{font-size:min(9vw,52px);line-height:1.1}
  .role{margin-top:.4em;font-size:clamp(.875rem,3.9vw,1.125rem);line-height:1.35}
- .hero{gap:30svh;padding-top:22px;padding-bottom:18px}
- .foot{gap:14px}
- .guide p{margin-bottom:10px;font-size:0.875rem;line-height:1.4}
- .links{display:flex;justify-content:space-between;width:100%;border-top:1px solid var(--line)}
- .links a{padding:13px 0;border:0}
+ .hero{gap:30svh;padding-top:16px;padding-bottom:12px}
+ .foot{gap:6px;position:relative}
+ .foot::before{content:"";position:absolute;z-index:-1;inset:-70px calc(-1*var(--pad)) -12px;background:linear-gradient(transparent,rgba(3,7,16,.8) 64px)} /* as high as the links and buttons are, whatever the size of the text */
+ .wide{display:none}
+ .slim{display:revert}
+ .guide p,.guide::before{display:none} /* what to do with a planet stands in Explore */
+ #world{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ #explore{display:block;margin-left:auto;color:#0b1220;background:#fbeedd;border-color:#fbeedd}
+ #explore:hover{color:#0b1220;background:#fff}
+ [data-by=tour] :is(.note,.in,.out){display:none!important} /* the name is enough until somebody taps */
+ .links{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 16px;width:100%;border-top:1px solid var(--line)}
+ .links a{padding:12px 0;border:0}
  .links a:hover{padding-left:0}
  .links b{font-size:1.0625rem;line-height:1.2}
  .links span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
- .hero::after,[data-world]:not([data-world=earth]) .hero::after{top:62svh;bottom:0;height:auto;width:100%;background:linear-gradient(transparent,rgba(3,7,16,.82) 24%);mask-image:none}
- .guide{max-width:none}
+ .hero::after,[data-world]:not([data-world=earth]) .hero::after{content:none}
+ .guide{max-width:none;width:100%}
  [data-world]:not([data-world=earth]) header::before{left:calc(-1*var(--pad));width:100vw;top:-60px;bottom:-60px;background:linear-gradient(rgba(var(--shade),.66),rgba(var(--shade),.74) 74%,transparent)}
  section::before{width:100%;background:rgba(3,7,16,.74)}
 }
+/* Explore: the planet alone, see page.js. The texts keep their place, so that the page is where it was afterwards */
+header,.links,#controls,section,footer{transition:opacity .3s} /* visible at once on the way back, or the button could not take the focus */
+.explore :is(header,.links,#controls,section,footer){opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s}
+.explore .foot::before,.explore .hero::after{opacity:0}
+.explore #planet{touch-action:none}
+.explore{overscroll-behavior:none}
+#done{position:fixed;z-index:3;top:16px;right:var(--pad)}
+#done[hidden]{display:none}
+.explore .guide{position:static}
+.explore .guide p{display:block;position:fixed;left:var(--pad);right:var(--pad);bottom:max(20px,env(safe-area-inset-bottom));margin:0;padding:12px 14px;border-radius:6px;background:var(--label);font-size:0.875rem;line-height:1.4;transition:opacity .4s,visibility .4s}
+.explore .guide p b{display:block;color:var(--lamp)}
+.explore.touched .guide p{opacity:0;visibility:hidden}
 @media(max-height:620px) and (min-width:761px){.hero{gap:14vh}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
