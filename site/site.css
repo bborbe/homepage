@@ -105,10 +105,12 @@ footer a:hover{color:var(--lamp)}
  .slim{display:revert}
  .guide p,.guide::before{display:none} /* what to do with a planet stands in Explore */
  #world{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ #controls{flex-wrap:wrap;gap:8px}
+ #controls button{padding:0 15px}
  #explore{display:block;margin-left:auto;color:#0b1220;background:#fbeedd;border-color:#fbeedd}
  #explore:hover{color:#0b1220;background:#fff}
  [data-by=tour] :is(.note,.in,.out){display:none!important} /* the name is enough until somebody taps */
- .links{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 16px;width:100%;border-top:1px solid var(--line)}
+ .links{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 10px;width:100%;border-top:1px solid var(--line)}
  .links a{padding:12px 0;border:0}
  .links a:hover{padding-left:0}
  .links b{font-size:1.0625rem;line-height:1.2}
@@ -126,9 +128,12 @@ header,.links,#controls,section,footer{transition:opacity .3s} /* visible at onc
 .explore{overscroll-behavior:none}
 #done{position:fixed;z-index:3;top:16px;right:var(--pad)}
 #done[hidden]{display:none}
-.explore .guide{position:static}
+.explore .guide{position:static} /* a phone turned on its side is wider than 760 px, so nothing here may depend on that */
+.explore .guide::before{content:none}
+.explore .guide p .wide{display:none}
+.explore .guide p .slim{display:revert}
 .explore .guide p{display:block;position:fixed;left:var(--pad);right:var(--pad);bottom:max(20px,env(safe-area-inset-bottom));margin:0;padding:12px 14px;border-radius:6px;background:var(--label);font-size:0.875rem;line-height:1.4;transition:opacity .4s,visibility .4s}
-.explore .guide p b{display:block;color:var(--lamp)}
+.explore .guide p b.world{display:block;color:var(--lamp)}
 .explore.touched .guide p{opacity:0;visibility:hidden}
 @media(max-height:620px) and (min-width:761px){.hero{gap:14vh}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

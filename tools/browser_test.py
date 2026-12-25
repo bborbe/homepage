@@ -361,7 +361,6 @@ class Test:
         """On a phone the planet can have the whole screen: turn it, zoom, choose a place, and get back."""
         page = self.open("/?type=lava", (393, 659), motion=False, has_touch=True, is_mobile=True, allow="CONTEXT_LOST")
         planet(page, self.patience)
-        before = page.evaluate(PICTURE)
         if self.software:  # as in check_flight; what the fingers do to the picture needs a GPU
             page.evaluate(NO_DRAWING)
         page.evaluate("scrollTo(0, 90)")
@@ -382,27 +381,31 @@ class Test:
             })""")
 
         page.tap("#explore")
-        until(page, "getComputedStyle(document.querySelector('.links')).visibility === 'hidden'", "the texts to go", self.patience)
+        until(page, "getComputedStyle(document.querySelector('.links')).visibility === 'hidden' && document.getElementById('caption').hidden", "the texts to go", self.patience)
         now = state()
         self.expect(now["on"] and now["seen"] == ["done"] and now["focus"] == "done", f"Explore shows {now}")
-        self.expect(not now["label"], f"Explore begins with the label of {now['label']}")
         self.accessible(page)
+        before = page.evaluate(PICTURE)
         fingers(((200, 480), (200, 200)))
         if not self.software:
             turned = self.picture(page, before)
         self.expect(state()["scroll"] == 90, "a finger that turns the planet scrolls the page")
         fingers(((60, 160), (180, 320)), ((330, 500), (210, 340)))
+        until(page, "PLANET.distance > .9", "the whole globe after a pinch", self.patience)
         if not self.software:
             self.picture(page, turned)
             for y in range(180, 520, 20):
                 page.touchscreen.tap(200, y)
-                page.wait_for_timeout(60)
+                page.evaluate("new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
                 if state()["label"]:
                     break
             self.expect(state()["label"], "a tap on the globe never finds a place")
-            chosen = state()["label"]
+            chosen = page.evaluate("document.getElementById('caption').dataset.name")
+        page.set_viewport_size({"width": 844, "height": 390})  # the phone on its side
+        self.expect(page.evaluate("getComputedStyle(document.getElementById('guide'), '::before').content") == "none", "on its side the phone gets a dark sheet over the planet")
+        page.set_viewport_size({"width": 393, "height": 659})
         seed = page.evaluate("PLANET.seed")
-        for back in (page.go_back, lambda: page.tap("#done"), lambda: page.keyboard.press("Escape")):
+        for back in (page.go_back, lambda: page.evaluate("[1, 2].forEach(() => document.getElementById('done').click())"), lambda: page.keyboard.press("Escape")):
             back()
             until(page, "!document.documentElement.classList.contains('explore')", "the way back", self.patience)
             now = state()

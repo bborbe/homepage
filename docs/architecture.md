@@ -241,7 +241,7 @@ On a phone a finger that moves up scrolls the page, so there the planet only tur
 ## When things are slow, or missing
 
 - **Slow GPU:** the median of every 45 frames is checked. Above 24 ms the resolution drops by 18 %, repeatedly if needed, down to a limit. It never goes up again, so it cannot swing back and forth.
-- **Phone:** up to 760 px the name and the four links take one line each, so that the world has two thirds of the first screen and its buttons are on it. The label of the tour is only the name. "Explore" gives the planet the whole screen, see below.
+- **Phone:** up to 760 px the name and the four links take one line each, so that the world has two thirds of the first screen and its buttons are on it. The label of the tour is only the name. "Explore" gives the planet the whole screen, see above.
 - **Small screen:** smaller cubemaps (about 38 MB instead of 150 MB for the two big ones), a coarser mesh, fewer cloud layers, half the rocks.
 - **Hidden tab:** nothing is drawn.
 - **Reduced motion:** the page starts paused and draws only when something changes. No flight, no lightning.

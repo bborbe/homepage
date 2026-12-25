@@ -8,9 +8,12 @@
 // arcs.js draws those links and handles selection. The page talks to the planet only like this:
 //   PLANET.ask(name, how)   show a place for as long as somebody points at it elsewhere, ask(null) ends it
 //   PLANET.keep(name, how)  select a place until something else is selected; how: 'always' or 'hidden', see aim() in arcs.js
+//   PLANET.explore(on)      fingers decide how far away it is, not the page
 //   PLANET.seed             number of the planet in view
+//   PLANET.distance         0 close above the ground, 1 the whole globe
 //   document events         planet:new {home}: another world, and what to call it if it is no planet
 //                           planet:show {name, by}, planet:keep {name}, planet:visit {name, event}
+//                           planet:gone: the browser took the graphics context away
 (() => {
 'use strict';
 const root = document.documentElement, canvas = document.getElementById('planet');
@@ -1042,7 +1045,7 @@ const another = () => {
 other.addEventListener('click', () => { const s = another(); arcs?.keep(null); document.dispatchEvent(new CustomEvent('planet:keep', {detail: {name: null}})); start(s); try { const u = new URL(location.href); u.searchParams.delete('type'); u.searchParams.delete('sky'); u.searchParams.set('seed', s); history.replaceState(null, '', u); } catch {} });
 calm.addEventListener('change', () => { running = !calm.matches; showPause(); wake(); });
 guide.hidden = false; showPause(); onScroll();
-window.PLANET = {explore(on) { exploring = on; if (on) zoom = clamp(scroll, 0, 1); fingers.clear(); spread = 0; drag = null; arcs?.fresh(); wake(); }, ask: (name, how) => !!arcs?.ask(name, how), keep: (name, how) => !!arcs?.keep(name, how), get seed() { return seed; }, get missing() { return ready ? places.filter(p => !p.d).map(p => p.name) : null; }};
+window.PLANET = {explore(on) { exploring = on; if (on) zoom ??= clamp(scroll, 0, 1); fingers.clear(); spread = 0; drag = null; arcs?.fresh(); wake(); }, ask: (name, how) => !!arcs?.ask(name, how), keep: (name, how) => !!arcs?.keep(name, how), get seed() { return seed; }, get distance() { return cam ? cam.s : 0; }, get missing() { return ready ? places.filter(p => !p.d).map(p => p.name) : null; }};
 // text paints first, the planet follows
 requestAnimationFrame(() => setTimeout(() => { try { start(seed, world); } catch (e) { guide.hidden = true; throw e; } }, 30));
 })();
