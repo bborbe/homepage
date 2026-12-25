@@ -21,11 +21,24 @@ const gl = canvas.getContext('webgl2', {antialias: false, alpha: false, powerPre
 if (!gl) return;
 const HDR = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
+// whether the planet moves: what the visitor chose here last, else what the system asks for
+const kept = name => { try { return localStorage.getItem(name); } catch { return null; } }; // no storage, no memory
+const keep = (name, value) => { try { if (value === null) localStorage.removeItem(name); else localStorage.setItem(name, value); } catch {} };
+const moves = () => { const last = kept('motion'); return last === 'play' || last !== 'pause' && !calm.matches; };
 const small = Math.min(innerWidth, innerHeight) < 600;
 const FACE = small ? 768 : 1536, GRID = small ? 80 : 160, SEA = .5;
 const query = new URLSearchParams(location.search);
 let seed = /^\d{1,9}$/.test(query.get('seed')) && +query.get('seed') || 1862; // anything else in the address is ignored
 const WORLDS = window.WORLDS; // worlds.js: palettes and settings per kind of world
+const number = (of, fits = () => true) => { for (;;) { const s = 1 + Math.floor(Math.random()*999998); if (WORLDS.of(s) === of && fits(s)) return s; } };
+// Without a wish in the address the first visit shows Earth, every later one and every reload a world that is not the last one seen. Its number goes into
+// the address for Back and for whoever copies it, and `own` in the history tells it from a number that somebody wanted
+const wished = ['seed', 'type', 'sky', 'city'].some(k => query.has(k)), own = history.state?.own, how = performance.getEntriesByType('navigation')[0]?.type;
+if (!/impressum/.test(location.pathname) && (wished ? own && how === 'reload' && !query.has('city') : !(own && how === 'back_forward'))) try {
+  const last = kept('world'), others = WORLDS.filter(w => w.id !== last), u = new URL(location.href), s = last ? number(others[Math.floor(Math.random()*others.length)]) : seed;
+  if (last) u.searchParams.set('seed', s);
+  history.replaceState({...history.state, own: true}, '', u); seed = s;
+} catch {} // from disk the address cannot change, so there it is always Earth
 let world = WORLDS.find(w => w.id === query.get('type')) || WORLDS.of(seed);
 const DATA = window.CITIES || {}, places = (DATA.places || []).map(([name, note, group]) => ({name, group, links: [], linkedBy: []}));
 (DATA.places || []).forEach((row, i) => { for (const k of row[3] || []) if (places[k] && k !== i) { places[i].links.push(places[k]); places[k].linkedBy.push(places[i]); } });
@@ -678,7 +691,7 @@ function populate() {
 }
 const AXIS = norm([.86, .5, 0]), GOAL = norm([.12, .36, .92]);
 function start(s, w) {
-  seed = s; world = w || WORLDS.of(s); outfit(); dress(); ready = false; baking = 0; fade = 0; resize(); document.dispatchEvent(new CustomEvent('planet:new', {detail: {home: world.home}}));
+  seed = s; world = w || WORLDS.of(s); keep('world', world.id); outfit(); dress(); ready = false; baking = 0; fade = 0; resize(); document.dispatchEvent(new CustomEvent('planet:new', {detail: {home: world.home}}));
   if (realm) { realm.start(s); texD ||= cubemap(4, false); compose(); baking = 6; ready = true; if (!running) fade = 1; arcs?.reset(); wake(); return; } // no ground to bake, no towns
   compose();
   const r = random(s ^ 0x5bd1e995); for (let i = 0; i < 3; i++) seedVec[i] = r()*180 + 20;
@@ -959,7 +972,7 @@ function face(c, k) { // turn a share k of the way until the place faces the vis
 }
 
 /* ---------- loop ---------- */
-let running = !calm.matches, raf = 0, last = 0, spin = [0, 0], slow = [];
+let running = moves(), raf = 0, last = 0, spin = [0, 0], slow = [];
 const wake = () => { if ((texA || realm) && !raf && !document.hidden) { last = 0; raf = requestAnimationFrame(tick); } };
 function tick(now) {
   raf = 0; const dt = last ? min((now - last)/1000, .05) : .016, real = last ? now - last : 0; last = now;
@@ -1025,21 +1038,30 @@ addEventListener('scroll', onScroll, {passive: true}); addEventListener('resize'
 document.addEventListener('visibilitychange', () => { slow = []; if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else wake(); });
 const guide = document.getElementById('guide'); // what the planet is and its buttons: nothing to say without one
 canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); cancelAnimationFrame(raf); raf = 1; arcs?.hide(); root.classList.remove('live'); guide.hidden = true; document.dispatchEvent(new CustomEvent('planet:gone')); });
-canvas.addEventListener('webglcontextrestored', () => location.reload());
+canvas.addEventListener('webglcontextrestored', () => { // the same planet again
+  try { const u = new URL(location.href); if (!u.searchParams.has('type')) u.searchParams.set('seed', seed); history.replaceState({...history.state, own: false}, '', u); } catch {}
+  location.reload();
+});
 
 const pause = document.getElementById('pause'), other = document.getElementById('other');
 const showPause = () => { pause.title = running ? 'Pause' : 'Play'; pause.setAttribute('aria-label', pause.title); pause.classList.toggle('stopped', !running); }; // the symbol says what a click does
-pause.addEventListener('click', () => { running = !running; showPause(); wake(); });
+pause.addEventListener('click', () => {
+  running = !running; showPause(); wake();
+  keep('motion', running === !calm.matches ? null : running ? 'play' : 'pause');
+});
 // every kind of world comes up once before any returns, and never twice in a row
 let bag = [], lastSky = null; // the same phenomenon does not return directly either
 const another = () => {
   lastSky = sky || lastSky;
   if (!bag.length) { bag = [...WORLDS]; for (let i = bag.length - 1; i > 0; i--) { const j = floor(Math.random()*(i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; } if (bag.at(-1) === world) bag.unshift(bag.pop()); }
   let next = bag.pop(); if (next === world) next = bag.pop() || WORLDS[1];
-  for (;;) { const s = 1 + floor(Math.random()*999998); if (WORLDS.of(s) !== next) continue; const k = SKIES.of(s, next); if (k && k === lastSky) continue; lastSky = k || lastSky; return s; }
+  const s = number(next, s => { const k = SKIES.of(s, next); return !k || k !== lastSky; }); lastSky = SKIES.of(s, next) || lastSky; return s;
 };
 other.addEventListener('click', () => { const s = another(); arcs?.keep(null); document.dispatchEvent(new CustomEvent('planet:keep', {detail: {name: null}})); start(s); try { const u = new URL(location.href); u.searchParams.delete('type'); u.searchParams.delete('sky'); u.searchParams.set('seed', s); history.replaceState(null, '', u); } catch {} });
-calm.addEventListener('change', () => { running = !calm.matches; showPause(); wake(); });
+calm.addEventListener('change', () => { // who asks the system for less motion now means it, whatever was chosen here before
+  if (calm.matches && kept('motion') === 'play') keep('motion', null);
+  running = !calm.matches && moves(); showPause(); wake();
+});
 guide.hidden = false; showPause(); onScroll();
 window.PLANET = {explore(on) { exploring = on; if (on) zoom ??= clamp(scroll, 0, 1); fingers.clear(); spread = 0; drag = null; arcs?.fresh(); wake(); }, ask: (name, how) => !!arcs?.ask(name, how), keep: (name, how) => !!arcs?.keep(name, how), get seed() { return seed; }, get distance() { return cam ? cam.s : 0; }, get missing() { return ready ? places.filter(p => !p.d).map(p => p.name) : null; }};
 // text paints first, the planet follows

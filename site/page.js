@@ -49,7 +49,7 @@ function show(on, from = scrollY) { // from: where the page was, a reload knows 
   }
 }
 const leave = () => { if (leaving) return; if (history.state?.explore) { leaving = true; history.back(); } else show(false); }; // going back takes a moment, and twice would be too far
-explore.addEventListener('click', () => { history.pushState({explore: true, top: scrollY}, '', location.href); show(true); });
+explore.addEventListener('click', () => { history.pushState({explore: true, top: scrollY, own: history.state?.own}, '', location.href); show(true); });
 done.addEventListener('click', leave);
 addEventListener('keydown', e => { if (e.key === 'Escape' && root.classList.contains('explore')) leave(); });
 addEventListener('popstate', () => {
@@ -88,7 +88,7 @@ document.addEventListener('focusout', e => { if (entry(e)) point(null); });
 
 /* ---------- a link to this view ---------- */
 function address(name) { // only after a deliberate choice, never while somebody is just looking around
-  const u = new URL(location.href); if (name) { u.searchParams.set('seed', planet.seed); u.searchParams.set('city', name); } else u.searchParams.delete('city');
+  const u = new URL(location.href); if (name) { u.searchParams.set('seed', planet.seed); u.searchParams.set('city', name); } else { u.searchParams.delete('city'); if (!u.searchParams.has('type')) u.searchParams.set('seed', planet.seed); }
   try { history.replaceState(history.state, '', u); } catch {} // not allowed from disk
   return u.href;
 }

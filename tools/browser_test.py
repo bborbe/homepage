@@ -332,7 +332,9 @@ class Test:
         label = page.locator("#pause").get_attribute("aria-label")
         page.click("#pause")
         self.expect({label, page.locator("#pause").get_attribute("aria-label")} == {"Pause", "Play"}, "Pause does not become Play")
+        self.expect(page.evaluate("localStorage.getItem('motion')") == label.lower(), "the choice is forgotten on the next visit")
         page.click("#pause")
+        self.expect(page.evaluate("localStorage.getItem('motion')") is None, "a choice that is the default is kept")
         page.click("#other")
         self.expect("seed=" in page.url, "New planet does not put its seed into the address")
         if not self.software:  # another world takes as long as another page
@@ -426,9 +428,50 @@ class Test:
         page.evaluate("document.getElementById('planet').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()")
         until(page, "!document.documentElement.classList.contains('explore')", "the texts without a planet", self.patience)
 
+    def check_visits(self):
+        """The first visit shows Earth, every later one and every reload another world. Back and a wish in the address show the same again."""
+        page = self.open(size=(320, 240), motion=False)
+
+        def shown():
+            until(page, "document.getElementById('world').textContent", "a name for the world", self.patience)
+            return page.evaluate("[document.documentElement.dataset.world.split('-')[0], location.search]")
+
+        def away_and_back():
+            page.goto(self.address + "/robots.txt")
+            page.go_back()
+
+        now = shown()
+        self.expect(now == ["earth", ""], f"the first visit shows {now}")
+        away_and_back()
+        self.expect(shown() == now, f"Back to the first visit shows {shown()}")
+        for way, visit in (("a reload", page.reload), ("a visit", lambda: page.goto(self.address + "/robots.txt") and page.goto(self.address)), ("a reload", page.reload)):
+            before, _ = visit() and now
+            now = shown()
+            self.expect(now[0] != before and now[1].startswith("?seed="), f"{way} after {before} shows {now}")
+            away_and_back()
+            self.expect(shown() == now, f"Back to {now} shows {shown()}")
+        for wish in ("/?seed=77", "/?type=lava"):
+            page.goto(self.address + wish)
+            now = shown()
+            page.reload()
+            self.expect(shown() == now and page.url.endswith(wish), f"a reload of {wish} shows {shown()} instead of {now}")
+        page.goto(self.address + "/impressum")
+        until(page, "document.getElementById('world')?.textContent", "a planet behind the Impressum", self.patience)
+        page.click("#impressum .back")
+        self.at_home(page, "home from the Impressum opened directly")
+        now = shown()
+        away_and_back()
+        self.expect(shown() == now, f"Back after the Impressum shows {shown()} instead of {now}")
+        page.goto(self.address)
+        shown()
+        page.click("#other")
+        now = shown()
+        page.reload()
+        self.expect(shown() == now, f"a reload after New planet shows {shown()} instead of {now}")
+
     def check_phone(self):
         """390x844 with reduced motion: standing still, and a cut to the moon instead of a flight."""
-        page = self.open(size=PHONE, motion=False)
+        page = self.open("/?type=earth", size=PHONE, motion=False)
         planet(page, self.patience)
         self.fits(page, PHONE)
         # phones widen the whole page when anything reaches past the edge, desktop browsers hide it
@@ -437,6 +480,19 @@ class Test:
         before = self.picture(page)
         self.expect(page.locator("#pause").get_attribute("aria-label") == "Play", "the planet turns in spite of reduced motion")
         self.expect(difference(before, page.evaluate(PICTURE)) == 0, "the picture moves in spite of reduced motion")
+        for said, then in (("Play", "Pause"), ("Pause", "Play")):  # the last choice holds on the next visit
+            self.expect(page.locator("#pause").get_attribute("aria-label") == said, f"the button does not say {said}")
+            page.click("#pause")
+            page.reload()
+            planet(page, self.patience)
+            self.expect(page.locator("#pause").get_attribute("aria-label") == then, f"after {said} and a reload the button does not say {then}")
+        page.click("#pause")
+        for wish in ("no-preference", "reduce"):
+            page.evaluate("""wish => { window.told = false; matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => { window.told = true; }, {once: true}); }""", wish)
+            page.emulate_media(reduced_motion=wish)
+            until(page, "window.told", f"the news about {wish}", self.patience)
+        self.expect(page.locator("#pause").get_attribute("aria-label") == "Play", "the planet goes on turning after the system asked for less motion")
+        before = self.picture(page)  # it has turned meanwhile
         page.evaluate("window.marked = true")
         at_once = page.evaluate(f"() => {{ document.querySelector('footer a').click(); return ({STATE})(); }}")
         self.expect(at_once["impressum"] and not at_once["flying"], "reduced motion still gets the flight")

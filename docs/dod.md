@@ -12,7 +12,7 @@ Check your own change against each point. Report any unmet point as a blocker.
 
 - All text and links are plain HTML and readable without JavaScript and without WebGL
 - The Impressum is reachable by a normal link and complete without JavaScript
-- `prefers-reduced-motion` is respected: no camera flight, no lightning, no automatic turning
+- `prefers-reduced-motion` is respected: no camera flight, no lightning, no automatic turning unless the visitor pressed play
 - Every control works with the keyboard and has a visible focus
 - Text stays readable on top of the brightest planet
 

@@ -241,6 +241,17 @@ The address is real: `/impressum` also works when opened directly, bookmarked or
 - **Label.** `spot()` measures the real label and tries places around the city until one is free. `TEXT` lists what it must not cover. If nothing is free, there is no label. On phones it stays away while the project text fills the screen.
 - The label can be reached with the mouse although other cities lie on the way: `heading()` ignores them while the pointer gets closer to the label.
 
+## Which planet (planet.js)
+
+| The address | What is shown |
+|---|---|
+| `/`, first visit | Earth, seed 1862 |
+| `/`, any later visit, and a reload | A random world, but not the last one seen. Its number is put into the address |
+| `?seed=`, `?type=`, `?sky=` or `?city=` | What it says, after a reload too. "New planet" and a chosen place write such an address |
+| Back from another page | The same planet as before |
+
+`localStorage` holds the last world (`world`) and a choice of play or pause that differs from the system (`motion`). Without storage every visit is the first one. `own` in the state of the history marks a number that chance has put into the address.
+
 ## Explore (page.js, planet.js)
 
 On a phone a finger that moves up scrolls the page, so there the planet only turns sideways. The button "Explore" gives it the whole screen: one finger turns it in every direction, two change the distance, a tap chooses a place.
@@ -259,7 +270,7 @@ On a phone a finger that moves up scrolls the page, so there the planet only tur
 - **Phone:** up to 760 px the name and the four links take one line each, so that the world has two thirds of the first screen and its buttons are on it. The label of the tour is only the name. "Explore" gives the planet the whole screen, see above.
 - **Small screen:** smaller cubemaps (about 38 MB instead of 150 MB for the two big ones), a coarser mesh, fewer cloud layers, half the rocks, a smaller block of gas for the star.
 - **Hidden tab:** nothing is drawn.
-- **Reduced motion:** the page starts paused and draws only when something changes. No flight, no lightning.
+- **Reduced motion:** the page starts paused and draws only when something changes. No flight, no lightning. Who presses play all the same gets a moving planet on later visits, too: a choice that differs from the system is kept as `motion` in the storage of the browser.
 - **No WebGL2, or a shader does not compile:** a planet made of CSS gradients stays visible, which is also what you see during the first moments. If only the shaders of another world fail, Earth is shown.
 - **WebGL context lost:** the CSS planet returns, and the page reloads when the browser offers a new context.
 
