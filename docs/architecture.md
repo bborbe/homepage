@@ -259,7 +259,7 @@ On a phone a finger that moves up scrolls the page, so there the planet only tur
 - **Phone:** up to 760 px the name and the four links take one line each, so that the world has two thirds of the first screen and its buttons are on it. The label of the tour is only the name. "Explore" gives the planet the whole screen, see above.
 - **Small screen:** smaller cubemaps (about 38 MB instead of 150 MB for the two big ones), a coarser mesh, fewer cloud layers, half the rocks, a smaller block of gas for the star.
 - **Hidden tab:** nothing is drawn.
-- **Reduced motion:** the page starts paused and draws only when something changes. No flight, no lightning.
+- **Reduced motion:** the page starts paused and draws only when something changes. No flight, no lightning. Who presses play all the same gets a moving planet on later visits, too: a choice that differs from the system is kept as `motion` in the storage of the browser.
 - **No WebGL2, or a shader does not compile:** a planet made of CSS gradients stays visible, which is also what you see during the first moments. If only the shaders of another world fail, Earth is shown.
 - **WebGL context lost:** the CSS planet returns, and the page reloads when the browser offers a new context.
 

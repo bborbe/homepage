@@ -332,7 +332,9 @@ class Test:
         label = page.locator("#pause").get_attribute("aria-label")
         page.click("#pause")
         self.expect({label, page.locator("#pause").get_attribute("aria-label")} == {"Pause", "Play"}, "Pause does not become Play")
+        self.expect(page.evaluate("localStorage.getItem('motion')") == label.lower(), "the choice is forgotten on the next visit")
         page.click("#pause")
+        self.expect(page.evaluate("localStorage.length") == 0, "a choice that is the default is kept")
         page.click("#other")
         self.expect("seed=" in page.url, "New planet does not put its seed into the address")
         if not self.software:  # another world takes as long as another page
@@ -436,6 +438,12 @@ class Test:
         self.expect(wide <= PHONE[0], f"the page is {wide} px wide on a {PHONE[0]} px screen")
         before = self.picture(page)
         self.expect(page.locator("#pause").get_attribute("aria-label") == "Play", "the planet turns in spite of reduced motion")
+        for said, then in (("Play", "Pause"), ("Pause", "Play")):  # the last choice holds on the next visit
+            self.expect(page.locator("#pause").get_attribute("aria-label") == said, f"the button does not say {said}")
+            page.click("#pause")
+            page.reload()
+            planet(page, self.patience)
+            self.expect(page.locator("#pause").get_attribute("aria-label") == then, f"after {said} and a reload the button does not say {then}")
         self.expect(difference(before, page.evaluate(PICTURE)) == 0, "the picture moves in spite of reduced motion")
         page.evaluate("window.marked = true")
         at_once = page.evaluate(f"() => {{ document.querySelector('footer a').click(); return ({STATE})(); }}")
