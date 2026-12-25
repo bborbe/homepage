@@ -1032,7 +1032,7 @@ canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); cancelAni
 canvas.addEventListener('webglcontextrestored', () => location.reload());
 
 const pause = document.getElementById('pause'), other = document.getElementById('other');
-const showPause = () => { pause.textContent = running ? 'Pause' : 'Play'; };
+const showPause = () => { pause.title = running ? 'Pause' : 'Play'; pause.setAttribute('aria-label', pause.title); pause.classList.toggle('stopped', !running); }; // the symbol says what a click does
 pause.addEventListener('click', () => { running = !running; showPause(); wake(); });
 // every kind of world comes up once before any returns, and never twice in a row
 let bag = [], lastSky = null; // the same phenomenon does not return directly either
