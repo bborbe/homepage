@@ -22,7 +22,7 @@ if (!gl) return;
 const HDR = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 // whether the planet moves: what the visitor chose here last, else what the system asks for
-const moves = () => { let last = null; try { last = localStorage.getItem('motion'); } catch {} return last ? last === 'play' : !calm.matches; }; // no storage, no memory
+const moves = () => { let last = null; try { last = localStorage.getItem('motion'); } catch {} return last === 'play' || last !== 'pause' && !calm.matches; }; // no storage, no memory
 const small = Math.min(innerWidth, innerHeight) < 600;
 const FACE = small ? 768 : 1536, GRID = small ? 80 : 160, SEA = .5;
 const query = new URLSearchParams(location.search);
@@ -1044,7 +1044,10 @@ const another = () => {
   for (;;) { const s = 1 + floor(Math.random()*999998); if (WORLDS.of(s) !== next) continue; const k = SKIES.of(s, next); if (k && k === lastSky) continue; lastSky = k || lastSky; return s; }
 };
 other.addEventListener('click', () => { const s = another(); arcs?.keep(null); document.dispatchEvent(new CustomEvent('planet:keep', {detail: {name: null}})); start(s); try { const u = new URL(location.href); u.searchParams.delete('type'); u.searchParams.delete('sky'); u.searchParams.set('seed', s); history.replaceState(null, '', u); } catch {} });
-calm.addEventListener('change', () => { running = moves(); showPause(); wake(); });
+calm.addEventListener('change', () => { // who asks the system for less motion now means it, whatever was chosen here before
+  if (calm.matches) try { localStorage.removeItem('motion'); } catch {}
+  running = !calm.matches && moves(); showPause(); wake();
+});
 guide.hidden = false; showPause(); onScroll();
 window.PLANET = {explore(on) { exploring = on; if (on) zoom ??= clamp(scroll, 0, 1); fingers.clear(); spread = 0; drag = null; arcs?.fresh(); wake(); }, ask: (name, how) => !!arcs?.ask(name, how), keep: (name, how) => !!arcs?.keep(name, how), get seed() { return seed; }, get distance() { return cam ? cam.s : 0; }, get missing() { return ready ? places.filter(p => !p.d).map(p => p.name) : null; }};
 // text paints first, the planet follows
