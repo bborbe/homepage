@@ -36,6 +36,29 @@ if (!planet) return;
 const back = document.querySelector('#impressum .back'), said = back?.textContent;
 document.addEventListener('planet:new', ({detail: {home = 'planet'}}) => { if (back) back.textContent = said.replace('planet', home); });
 
+/* ---------- explore ---------- */
+// On a phone the planet can have the whole screen. That is an entry of its own in the history, so the way back is the usual one.
+const root = document.documentElement, explore = $('explore'), done = $('done'); let top = 0, leaving = false, gone = false;
+function show(on, from = scrollY) { // from: where the page was, a reload knows it only from the history
+  leaving = false; if (gone) on = false; if (on === root.classList.contains('explore')) return;
+  if (on) { top = from; root.classList.remove('touched'); }
+  root.classList.toggle('explore', on); done.hidden = !on; planet.explore(on);
+  if (on) done.focus({preventScroll: true}); else {
+    scrollTo({top, behavior: 'instant'}); explore.focus({preventScroll: true});
+    if (document.activeElement !== explore) { const h = document.querySelector('main h1'); h.tabIndex = -1; h.focus({preventScroll: true}); } // no such button on a wide screen
+  }
+}
+const leave = () => { if (leaving) return; if (history.state?.explore) { leaving = true; history.back(); } else show(false); }; // going back takes a moment, and twice would be too far
+explore.addEventListener('click', () => { history.pushState({explore: true, top: scrollY}, '', location.href); show(true); });
+done.addEventListener('click', leave);
+addEventListener('keydown', e => { if (e.key === 'Escape' && root.classList.contains('explore')) leave(); });
+addEventListener('popstate', () => {
+  const on = !!history.state?.explore; if (!on && root.classList.contains('explore')) address(chosen); // the planet still shows the place chosen meanwhile
+  show(on);
+});
+document.addEventListener('planet:gone', () => { gone = true; show(false); });
+$('planet').addEventListener('pointerdown', () => root.classList.add('touched')); // the hint has done its job
+
 /* ---------- label ---------- */
 const caption = $('caption'), link = $('city'), share = $('share');
 document.addEventListener('planet:show', ({detail: {name}}) => {
@@ -68,11 +91,13 @@ function address(name) { // only after a deliberate choice, never while somebody
   try { history.replaceState(history.state, '', u); } catch {} // not allowed from disk
   return u.href;
 }
-document.addEventListener('planet:keep', ({detail: {name}}) => address(name));
+let chosen = null;
+document.addEventListener('planet:keep', ({detail: {name}}) => { chosen = name; address(name); });
 share.addEventListener('click', async () => {
   const name = caption.dataset.name, url = address(name); planet.keep(name);
   try { await navigator.clipboard.writeText(url); share.textContent = 'Copied'; } catch { share.textContent = 'See address bar'; }
   setTimeout(() => { share.textContent = 'Copy link'; }, 1800);
 });
-const wanted = new URLSearchParams(location.search).get('city'); if (known.has(wanted)) planet.keep(wanted, 'always');
+const wanted = new URLSearchParams(location.search).get('city'); if (known.has(wanted)) { chosen = wanted; planet.keep(wanted, 'always'); }
+if (history.state?.explore) show(true, history.state.top); // reloaded
 })();

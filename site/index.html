@@ -31,6 +31,7 @@
     <a id="city" tabindex="-1"><b></b><span class="note"></span><span class="in"></span><span class="out"></span></a>
     <button type="button" id="share" tabindex="-1">Copy link</button>
   </div></div>
+  <button type="button" id="done" hidden>Done</button>
   <div class="hero">
     <header>
       <h1>Benjamin Borbe</h1>
@@ -41,12 +42,12 @@
       <ul class="links">
         <li><a href="https://github.com/bborbe"><b>GitHub</b><span>code and projects</span></a></li>
         <li><a href="https://www.linkedin.com/in/benjamin-borbe-12198a14/"><b>LinkedIn</b><span>work</span></a></li>
-        <li><a href="https://500px.com/p/ben"><b>500px</b><span>photography</span></a></li>
+        <li><a href="https://500px.com/p/ben"><b class="wide">500px</b><b class="slim">Photos</b><span>photography</span></a></li>
         <li><a href="https://bborbe.github.io/games/"><b>Games</b><span>play in the browser</span></a></li>
       </ul>
       <div class="guide" id="guide" hidden>
-        <p>Every <span id="what">city</span> is one of my repositories. Lines show which ones use each other. Drag to turn, click to visit.</p>
-        <div id="controls"><button type="button" id="other">New planet</button><button type="button" id="pause">Pause</button><span id="world" role="status"></span></div>
+        <p><b class="world slim"></b> Every <span id="what">city</span> is one of my repositories. Lines show which ones use each other. <span class="wide">Drag to turn, click to visit.</span><span class="slim">Drag to turn, pinch to zoom, tap for details.</span></p>
+        <div id="controls"><button type="button" id="other">New planet</button><button type="button" id="pause" aria-label="Pause" title="Pause"><svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><path class="bars" d="M2 1h3.5v12H2zM8.5 1H12v12H8.5z"/><path class="arrow" d="M2.5.5 13 7 2.5 13.5z"/></svg></button><button type="button" id="explore">Explore</button><span id="world" class="world" role="status"></span></div>
       </div>
     </div>
   </div>
