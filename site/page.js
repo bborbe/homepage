@@ -54,6 +54,7 @@ done.addEventListener('click', leave);
 addEventListener('keydown', e => { if (e.key === 'Escape' && root.classList.contains('explore')) leave(); });
 addEventListener('popstate', () => {
   const on = !!history.state?.explore; if (!on && root.classList.contains('explore')) address(chosen); // the planet still shows the place chosen meanwhile
+  if (on) history.replaceState({...history.state, top: scrollY}, ''); // for a reload
   show(on);
 });
 document.addEventListener('planet:gone', () => { gone = true; show(false); });

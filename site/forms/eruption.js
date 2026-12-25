@@ -8,7 +8,7 @@ const {gl, small, HEAD, NOISE, CAM, FSQ, program, copies, use, norm} = kit, {sin
 // It repeats every eight cells in all directions. Red: bright cells with dim lanes between them, green: clouds, blue: threads, alpha: slow swells
 const BLOCK = small ? 64 : 128;
 const GAS = HEAD + NOISE + `in vec2 uv;out vec4 o;uniform float uZ;
-ivec3 wrap(ivec3 c,int n){return ((c%n)+n)%n;}
+ivec3 wrap(ivec3 c,int n){return c&(n-1);} // n is a power of two, and % is not defined for negative numbers
 vec3 knot(ivec3 c,int n,int s){return hash3(wrap(c,n)+s);}
 float slope(vec3 p,int n,int s){ivec3 c=ivec3(floor(p));vec3 f=fract(p),u=f*f*f*(f*(f*6.-15.)+10.);float v[8];
  for(int i=0;i<8;i++){ivec3 k=ivec3(i&1,i>>1&1,i>>2);v[i]=dot(knot(c+k,n,s)*2.-1.,f-vec3(k));}
@@ -22,11 +22,11 @@ void main(){vec3 p=vec3(uv,uZ)*8.;
  float cell=cells(p+w,8,3)*(.72+.28*cells(p*2.+w*1.4,16,7))*1.12;
  float cloud=0.,thread=0.,amp=.5,on=1.;for(int i=0;i<4;i++){int n=8<<i;float g=slope(p*float(1<<i)+w*.6,n,41+i*7),r=1.-min(abs(slope(p*float(1<<i)+w,n,83+i*9))*2.4,1.);cloud+=g*amp*1.25;thread+=r*r*amp*on;on=clamp(r*1.5,0.,1.);amp*=.52;}
  o=vec4(cell,clamp(.5+cloud,0.,1.),clamp(thread,0.,1.),clamp(.5+slope(p*.5,4,61)*.95+slope(p+w,8,67)*.3,0.,1.));}`;
-let gas = null;
+const brewer = program(FSQ, GAS); let gas = null; // if this fails, planet.js still has Earth
 function brew() {
-  const p = program(FSQ, GAS), f = gl.createFramebuffer(); gas = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + 5); gl.bindTexture(gl.TEXTURE_3D, gas);
+  const p = brewer, f = gl.createFramebuffer(); gas = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + 5); gl.bindTexture(gl.TEXTURE_3D, gas);
   gl.texStorage3D(gl.TEXTURE_3D, Math.log2(BLOCK) + 1, gl.RGBA8, BLOCK, BLOCK, BLOCK); gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.viewport(0, 0, BLOCK, BLOCK); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.useProgram(p.p); gl.uniform3f(p.u.uSeed, 0, 0, 0); gl.bindVertexArray(kit.empty);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.viewport(0, 0, BLOCK, BLOCK); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.useProgram(p.p); gl.bindVertexArray(kit.empty);
   for (let z = 0; z < BLOCK; z++) { gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gas, 0, z); gl.uniform1f(p.u.uZ, (z + .5)/BLOCK); gl.drawArrays(gl.TRIANGLES, 0, 3); }
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(f); gl.deleteProgram(p.p); gl.generateMipmap(gl.TEXTURE_3D); gl.activeTexture(gl.TEXTURE0);
 }
@@ -64,11 +64,11 @@ void main(){vec3 D=normalize(d),E=uEye*uM,L=normalize(E-D);float NV=max(dot(D,L)
  float act=smoothstep(.1,.8,den)*(.4+.6*smoothstep(.35,.65,big.g));
  float afar=smoothstep(1.5,3.2,length(uEye)),hot=.645-.03*afar+(big.g-.5)*(.92+.4*afar)+(mid.g-.5)*.42+(net.g-.5)*.20;
  float cell=.40*mid.r+.60*mix(net.r,.70,.75*smoothstep(.42,.66,mid.g));hot*=.50+.74*mix(.66,cell,.35+.65*smoothstep(.25,.6,hot));hot+=((fine.r-.55)*.26+(tiny-.55)*.17*near)*smoothstep(-.1,.4,hot);
- hot+=act*(.03+.52*net.b*mid.b)+pow(mid.b,2.)*.18*smoothstep(.45,.7,big.a);
+ hot+=act*(.03+.52*net.b*mid.b)+sq(mid.b)*.18*smoothstep(.45,.7,big.a);
  hot*=1.-1.15*max(.5-up.b,0.);hot+=max(b.b-.5,0.)*.35;
  hot=.5*(hot+sqrt(hot*hot+.07));hot*=1.-.78*smoothstep(.02,1.,b.r)*(1.15-.15*b.r);
  float over=max(hot-.66,0.);hot=min(hot,.66)+over/(1.+1.7*over);vec3 c=ramp(hot)*uSelf*uGlowK*(.40+1.0*hot*hot)*(.74+.30*net.r+.24*mix(fine.r,tiny,.4*near));
- for(int i=0;i<3;i++){vec3 r=D+v*.02-uBurst[i].xyz;float m=dot(r,r),f=uBurst[i].w;f*=exp(-m*600.)*(.1+1.6*net.b*mid.b)+exp(-m*1900.)*(.25+2.2*net.b);c+=ramp(.45+.55*f)*f*(.4+.8*hot)*1.7*uSelf*uGlowK;c*=1.+.35*exp(-sq((sqrt(m)-uAge[i]*.035)/.012))*exp(-uAge[i]*.5);}
+ for(int i=0;i<3;i++){vec3 r=D+v*.02-uBurst[i].xyz;float m=dot(r,r),f=uBurst[i].w;f*=exp(-m*600.)*(.1+1.6*net.b*mid.b)+exp(-m*1900.)*(.25+2.2*net.b);f=max(f,0.);c+=ramp(.45+.55*f)*f*(.4+.8*hot)*1.7*uSelf*uGlowK;c*=1.+.35*exp(-sq((sqrt(m)-uAge[i]*.035)/.012))*exp(-uAge[i]*.5)*smoothstep(0.,.8,uAge[i]);}
  c*=1.+.3*afar;float edge=1.-NV;c*=mix(vec3(1),vec3(.66,.38,.22),edge*edge);
  o=vec4(c,1);}`;
 
