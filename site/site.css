@@ -95,11 +95,18 @@ footer{padding:4vh var(--pad) 6vh}
 footer a{color:var(--sky);display:inline-block;padding:10px 0}
 footer a:hover{color:var(--lamp)}
 @media(max-width:760px){
- h1{font-size:15.6vw}
- .hero{gap:34svh}
- .guide p{margin-bottom:10px}
- .links a{padding:9px 0}
- .hero::after,[data-world]:not([data-world=earth]) .hero::after{top:51svh;bottom:0;height:auto;width:100%;background:linear-gradient(transparent,rgba(3,7,16,.82) 24%);mask-image:none}
+ /* name and links take one line each: the world gets the rest of the first screen, with its buttons on it */
+ h1{font-size:min(9vw,52px);line-height:1.1}
+ .role{margin-top:.4em;font-size:clamp(.875rem,3.9vw,1.125rem);line-height:1.35}
+ .hero{gap:30svh;padding-top:22px;padding-bottom:18px}
+ .foot{gap:14px}
+ .guide p{margin-bottom:10px;font-size:0.875rem;line-height:1.4}
+ .links{display:flex;justify-content:space-between;width:100%;border-top:1px solid var(--line)}
+ .links a{padding:13px 0;border:0}
+ .links a:hover{padding-left:0}
+ .links b{font-size:1.0625rem;line-height:1.2}
+ .links span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .hero::after,[data-world]:not([data-world=earth]) .hero::after{top:62svh;bottom:0;height:auto;width:100%;background:linear-gradient(transparent,rgba(3,7,16,.82) 24%);mask-image:none}
  .guide{max-width:none}
  [data-world]:not([data-world=earth]) header::before{left:calc(-1*var(--pad));width:100vw;top:-60px;bottom:-60px;background:linear-gradient(rgba(var(--shade),.66),rgba(var(--shade),.74) 74%,transparent)}
  section::before{width:100%;background:rgba(3,7,16,.74)}

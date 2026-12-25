@@ -201,6 +201,8 @@ A click on "Impressum" flies to a moon, and the text appears there. Back, Escape
 
 One number `p` goes from 0 (planet) to 1 (moon), and `want` says where it should go. Turning round in flight only changes the direction. `camera()` in `moon.js` takes the camera `planet.js` has computed and bends it: away from the planet, past the moon until both are in the picture, then down to the surface.
 
+The flight follows the clock, not the number of pictures: with fewer of them each one covers more of the way, up to a quarter of a second. What a slower picture leaves over adds up in `late`, and more than a second of that ends the flight at once. So a device that draws one picture a second waits about three seconds instead of a minute.
+
 The moon is baked like the planet, in the first twelve frames of a flight, and deleted after the return. Visitors who never open the Impressum do not pay for it. The fragment shader adds small craters and walks towards the sun to find their shadows.
 
 The address is real: `/impressum` also works when opened directly, bookmarked or reloaded.
@@ -212,6 +214,7 @@ The address is real: `/impressum` also works when opened directly, bookmarked or
 | No JavaScript, no WebGL, a shader error, or the fetch fails | Two normal pages with normal links |
 | Ctrl, Cmd or middle click | What the browser always does |
 | `prefers-reduced-motion` | A cut instead of a flight |
+| Fewer than about four pictures a second | The flight ends early, see `late` above |
 
 ## Cities, arcs and label (arcs.js)
 
@@ -226,6 +229,7 @@ The address is real: `/impressum` also works when opened directly, bookmarked or
 ## When things are slow, or missing
 
 - **Slow GPU:** the median of every 45 frames is checked. Above 24 ms the resolution drops by 18 %, repeatedly if needed, down to a limit. It never goes up again, so it cannot swing back and forth.
+- **Phone:** up to 760 px the name and the four links take one line each, so that the world has about half of the first screen and its buttons are on it.
 - **Small screen:** smaller cubemaps (about 38 MB instead of 150 MB for the two big ones), a coarser mesh, fewer cloud layers, half the rocks.
 - **Hidden tab:** nothing is drawn.
 - **Reduced motion:** the page starts paused and draws only when something changes. No flight, no lightning.
@@ -273,7 +277,6 @@ One frame takes 4 to 12 ms at 2880×1720 on an M5 Max, measured in low orbit in 
 | Plates, gates, beams of light | `forms/node.js` |
 | Camera, horizon, sun | `camera()` in `planet.js` |
 | Turning speed | `spin` of the world, or .011 radians per second in `tick()` |
-| Exposure | `uExp` at the end of `draw()` |
 | Flight time | `THERE` and `HOME` in `moon.js` |
 | Landing place and the view there | `B`, `lean`, `dip`, `low`, `end` in `camera()` in `moon.js` |
 
