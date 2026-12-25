@@ -61,8 +61,10 @@ h1{font-size:clamp(42px,7.7vw,132px);line-height:.98;letter-spacing:-.035em;marg
 .guide[hidden],.slim,#explore{display:none}
 button{flex:none;font:600 0.9375rem/1 Archivo,system-ui,sans-serif;color:var(--ink);background:rgba(6,16,32,.62);border:1px solid rgba(160,205,240,.34);border-radius:6px;min-height:44px;padding:0 18px;cursor:pointer}
 button:hover{border-color:var(--lamp);color:var(--lamp)}
-#pause{background:none;border-color:transparent;padding:0 10px;font-weight:400;color:var(--soft)}
-#pause:hover{color:var(--lamp)}
+#pause{width:44px;padding:0}
+#pause svg{display:block;margin:auto;fill:currentColor}
+#pause .arrow,#pause.stopped .bars{display:none}
+#pause.stopped .arrow{display:inline}
 
 section{padding:16vh var(--pad) 8vh}
 section>div{width:min(620px,100%)}
@@ -106,7 +108,7 @@ footer a:hover{color:var(--lamp)}
  .guide p,.guide::before{display:none} /* what to do with a planet stands in Explore */
  #world{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
  #controls{flex-wrap:wrap;gap:8px}
- #controls button{padding:0 15px}
+ #controls button:not(#pause){padding:0 15px}
  #explore{display:block;margin-left:auto;color:#0b1220;background:#fbeedd;border-color:#fbeedd}
  #explore:hover{color:#0b1220;background:#fff}
  [data-by=tour] :is(.note,.in,.out){display:none!important} /* the name is enough until somebody taps */

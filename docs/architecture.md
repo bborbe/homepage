@@ -113,7 +113,7 @@ A black hole, a wormhole, a nebula, a galaxy, a cosmic jet or dust clouds can st
 
 Low orbit, the whole globe and the moon look in directions up to 45 degrees apart, so no fixed place in the sky is visible from all three. `heavens()` therefore turns the whole starry sky a little against the camera. `SKIES.at` holds the wanted places on the screen for wide and tall windows. The direction of the moon view is copied from `moon.js`, so change both.
 
-`halo` in a world is a band standing on the visible edge: loops of fire, aurora or electric arcs. From afar the aurora closes to a ring around the pole. `beam` is the light through the poles.
+`halo` in a world is a band standing on the visible edge: aurora or electric arcs. From afar the aurora closes to a ring around the pole. The star brings its own corona, see below. `beam` is the light through the poles.
 
 ## Adding a world or a form
 
@@ -146,6 +146,7 @@ Every part is optional except `build`.
 | `surface` | GLSL for the ground on the screen, instead of `SURF`. Everything declared in `SKIN` is there: colours of the world, light, `lit()`, `hollow()`, `high()`. Put `kit.NOISE` in front to use noise, and `kit.SLOPE` after it for `nd(p)`, noise that also returns its slope |
 | `build(places, rnd)` | Called for every new planet. Named and small places in one list; a place has `d` (direction), `size` (importance 0 to 1, only named ones), `reach`, `luck` (random 0 to 1), `name`. Set `top`, the height of its tip above the sea in planet radii: there the label points to |
 | `foot`, `front`, `orbit` | For places high above the ground. In `build`, set `foot` of a place to the height of its base above the sea: labels and links start there, and it is seen beyond the horizon. If the base moves, as in `shard.js`, add a function `foot(place)` that returns the present height. `front(cam)` returns the direction, as seen from low orbit, towards which the first place turns. `orbit: true` lets places travel only round the pole, so that a ring keeps its position |
+| `feed(u, time)` | Called before the ground is drawn, with its uniforms: hand over what your `surface` needs besides the usual, textures too. Units 0 to 2 are taken |
 | `solid`, `glow`, `over` | Draw calls at three moments of a frame, see "One frame". Depth is written in `solid`, light is added in `glow`, `over` is the usual blending in front of the air. The state of blending and depth is already set; put it back if you change it |
 | `links` | How the links between places run and look: `width`, `beacon` (height of the light at an end), `path`, `ends` and `look`. It replaces parts of `ARC` in `arcs.js`, where the signatures are. Use `uRest` in your `path` and `look`, so that links stay in the background until somebody points at a place |
 
@@ -170,6 +171,20 @@ Good to know:
 - `kit.turned(d)` turns a direction from the space of the planet into that of the camera.
 - `kit.use(program)` sets camera, sun and all settings of the world. Set only what is your own.
 - Look at the hero view, the whole globe (scroll down) and 390x844, in colour and in grey.
+
+## The star (forms/eruption.js)
+
+The surface of a star is gas, so it has no light from outside, no relief and no lines drawn around anything. Nothing on it is a picture that is moved about: it is noise that changes.
+
+- **A block of gas.** `brew()` fills a 3D texture once with noise that repeats in all directions: cells that melt into each other, clouds, threads and slow swells, one per channel. 128 texels a side, 64 on small screens. Ground, plasma and corona all look into this block, which is much cheaper than computing noise for every pixel.
+- **Cells that are born and vanish.** The ground is a cut through the block along a ball. `gas()` lets that ball grow slowly, so a cell swells, drifts, merges and is gone. Before the ball has grown noticeably a second one takes over, somewhere else in the block. The two fade into each other for ever, so nothing stretches and nothing repeats. Mixing two patterns makes them paler; the square root in `gas()` makes up for that.
+- **Five sizes.** From regions a tenth of the disc wide, which take about twenty seconds, to grains that live for two and are only drawn close up (not on small screens). Each size bends the next smaller one, which gives the flow.
+- **Baked is only what stays:** dark spots with their rays, and long dark filaments. Both are looked up through the moving gas and so they waver. Where many places are, the ground is hotter (`act`).
+- **Plasma.** A place is a bundle of wide ribbons, and `STRAND_F` draws threads on them. Prominences are the same ribbons, larger and cooler: `stir()` puts them at the edge of the star as it is seen at that moment, where they rise and fall. In front of the disc they are darker than the ground, as on the real sun.
+- **Flares.** `stir()` picks a place in sight every few seconds. The ground there brightens in about a second and fades in ten, its loops with it, and a faint wave runs outwards.
+- **Corona.** A band on the edge. Its pattern belongs to the ground below it, so the streamers turn with the star.
+
+Everything follows from the time, so a paused star stands still, and with reduced motion it is one picture with a flare and a few prominences in it.
 
 ## The galaxy (forms/star.js)
 
@@ -242,7 +257,7 @@ On a phone a finger that moves up scrolls the page, so there the planet only tur
 
 - **Slow GPU:** the median of every 45 frames is checked. Above 24 ms the resolution drops by 18 %, repeatedly if needed, down to a limit. It never goes up again, so it cannot swing back and forth.
 - **Phone:** up to 760 px the name and the four links take one line each, so that the world has two thirds of the first screen and its buttons are on it. The label of the tour is only the name. "Explore" gives the planet the whole screen, see above.
-- **Small screen:** smaller cubemaps (about 38 MB instead of 150 MB for the two big ones), a coarser mesh, fewer cloud layers, half the rocks.
+- **Small screen:** smaller cubemaps (about 38 MB instead of 150 MB for the two big ones), a coarser mesh, fewer cloud layers, half the rocks, a smaller block of gas for the star.
 - **Hidden tab:** nothing is drawn.
 - **Reduced motion:** the page starts paused and draws only when something changes. No flight, no lightning.
 - **No WebGL2, or a shader does not compile:** a planet made of CSS gradients stays visible, which is also what you see during the first moments. If only the shaders of another world fail, Earth is shown.
@@ -275,7 +290,8 @@ One frame takes 4 to 12 ms at 2880×1720 on an M5 Max, measured in low orbit in 
 | Number of small places | `sites.small` of the form |
 | Size of towers | `n`, `h`, `w` in `forms/city.js` |
 | Islands, waves, beaches | `forms/island.js` |
-| Plasma, sunspots, boiling ground | `forms/eruption.js` |
+| Heat and movement of the star's ground | `surface` in `forms/eruption.js`: `gas(place, flow, cells per radian, cells it rises, seconds)` for each size, `hot` for the brightness |
+| Eruptions, prominences, how often there are flares, corona | `forms/eruption.js`: `build()`, `ARCHES`, `stir()`, `CORONA_F` |
 | Cones, craters, lava streams, smoke, embers | `forms/volcano.js` |
 | Crystals and the light in them, crevasses, snow | `forms/crystal.js` |
 | Impact craters, terraces, table mountains, glass domes, boulders | `forms/dome.js` |
@@ -300,6 +316,7 @@ One frame takes 4 to 12 ms at 2880×1720 on an M5 Max, measured in low orbit in 
 - **`data-world` reads `earth-galaxy`** when there is a phenomenon, so CSS for one world needs `[data-world^=earth]`.
 - **`worlds.js` and the forms must be loaded before `planet.js`.**
 - **A value at the edge of a triangle can lie outside.** With multisampling a tiny triangle gets values far beyond its corners: `exp(-t)` becomes infinite, `pow()` of a negative number is no number, and bloom makes a white spot of it. Clamp such values first.
+- **Two kinds of sampler must not share a texture unit.** One that is never set points at unit 0, where a cubemap is, and then nothing is drawn. The 3D texture of the star is on unit 5.
 - **Unused uniforms do not exist.** The GLSL compiler removes them, so `use()` checks for both `uEye` and `uR` before it sets the camera.
 - **The planet mesh winds counter-clockwise.** With `gl.CW` you look at the inside of the far, sunlit half, which is surprisingly hard to recognise.
 - **`wake()` does nothing until `texA` exists.** Without that check frames are drawn before the bake.

@@ -340,11 +340,7 @@ void main(){a=aP.x*6.2831853;h=aP.y*.5+.5;r=vec3(cos(a),sin(a),uBand.z*3.7);
 const HALOF = kind => HEAD + `#define HALO ${kind}\n` + NOISE + `in float a,h;in vec3 r;out vec4 o;uniform float uT,uGlowK,uDim;uniform vec3 uHalo[3];uniform vec2 uRes;
 float ray(float d,float w){return exp(-d*d/(w*w));}
 void main(){vec3 c=vec3(0);vec2 e=vec2(r.x,r.y);
-#if HALO==0
- // corona
- float s=fbm(vec3(e*7.,h*2.2-uT*.05),5),s2=fbm(vec3(e*26.,h*3.-uT*.09),4),fade=smoothstep(1.,.55,h);
- c=(uHalo[0]*exp(-h*7.)*(.35+3.*s*s2)+uHalo[1]*pow(s,2.5)*s2*exp(-h*3.2)*3.)*fade;
-#elif HALO==1
+#if HALO==1
  // curtains: fine rays hanging from slow folds
  float t=uT*.05,on=smoothstep(.34,.62,vn(vec3(e*2.1+r.z,t*.6)))*.9+.1,fold=fbm(vec3(e*7.+r.z,t),3),fine=vn(vec3(e*70.+r.z,t*2.5))*.6+vn(vec3(e*190.,t*3.))*.4;
  float lift=(.03+.22*smoothstep(.3,.75,vn(vec3(e*3.1+r.z*2.,t*.8))))*(1.-.5*r.z/7.4),H=h-lift,high=.35+.75*fold+.35*vn(vec3(e*28.+r.z,t*1.5)),y=max(H,0.)/high,p=smoothstep(-.012,.035+.03*fold,H)*exp(-y*3.4)*smoothstep(1.,.7,h);
@@ -890,7 +886,7 @@ function draw() {
     gl.disable(gl.DEPTH_TEST); u = use(P.sky); unit(0, gl.TEXTURE_CUBE_MAP, texN || texD, u.tN); heavens(u.uTurn); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); realm.draw(time);
   } else {
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(gl.CCW); tiles();
-  u = use(skin); cubes(u); if (u.uSeed) gl.uniform3fv(u.uSeed, seedVec); if (u.uT) { gl.uniform1f(u.uT, time); gl.uniform1f(u.uFlash, calm.matches ? 0 : 1); } gl.uniformMatrix3fv(u.uCl, false, cl); terrain(u);
+  u = use(skin); cubes(u); form.feed?.(u, time); if (u.uSeed) gl.uniform3fv(u.uSeed, seedVec); if (u.uT) { gl.uniform1f(u.uT, time); gl.uniform1f(u.uFlash, calm.matches ? 0 : 1); } gl.uniformMatrix3fv(u.uCl, false, cl); terrain(u);
   gl.disable(gl.CULL_FACE); form.solid?.(time);
   // the sky only where nothing stands in front of it
   gl.depthMask(false); u = use(P.sky); unit(0, gl.TEXTURE_CUBE_MAP, texN || texD, u.tN); heavens(u.uTurn); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); phenomenon();
@@ -1032,7 +1028,7 @@ canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); cancelAni
 canvas.addEventListener('webglcontextrestored', () => location.reload());
 
 const pause = document.getElementById('pause'), other = document.getElementById('other');
-const showPause = () => { pause.textContent = running ? 'Pause' : 'Play'; };
+const showPause = () => { pause.title = running ? 'Pause' : 'Play'; pause.setAttribute('aria-label', pause.title); pause.classList.toggle('stopped', !running); }; // the symbol says what a click does
 pause.addEventListener('click', () => { running = !running; showPause(); wake(); });
 // every kind of world comes up once before any returns, and never twice in a row
 let bag = [], lastSky = null; // the same phenomenon does not return directly either
