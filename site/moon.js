@@ -81,11 +81,11 @@ window.MOON = kit => {
   link.addEventListener('click', e => {
     if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || gl.isContextLost()) return;
     e.preventDefault(); if (want) return;
-    search = location.search; history.pushState({moon: here}, '', url('/impressum')); go(true);
+    search = location.search; history.pushState({moon: here, own: history.state?.own}, '', url('/impressum')); go(true);
   });
   const home = () => {
     if (!want) return;
-    if (history.state?.moon === here) history.back(); else history.pushState(null, '', url('/'));
+    if (history.state?.moon === here) history.back(); else history.pushState({own: history.state?.own ?? !search}, '', url('/')); // own: see the start of planet.js
     go(false);
   };
   back.addEventListener('click', e => {

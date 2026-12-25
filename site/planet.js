@@ -1059,7 +1059,7 @@ const another = () => {
 };
 other.addEventListener('click', () => { const s = another(); arcs?.keep(null); document.dispatchEvent(new CustomEvent('planet:keep', {detail: {name: null}})); start(s); try { const u = new URL(location.href); u.searchParams.delete('type'); u.searchParams.delete('sky'); u.searchParams.set('seed', s); history.replaceState(null, '', u); } catch {} });
 calm.addEventListener('change', () => { // who asks the system for less motion now means it, whatever was chosen here before
-  if (calm.matches) keep('motion', null);
+  if (calm.matches && kept('motion') === 'play') keep('motion', null);
   running = !calm.matches && moves(); showPause(); wake();
 });
 guide.hidden = false; showPause(); onScroll();

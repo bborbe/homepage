@@ -444,7 +444,7 @@ class Test:
         self.expect(now == ["earth", ""], f"the first visit shows {now}")
         away_and_back()
         self.expect(shown() == now, f"Back to the first visit shows {shown()}")
-        for way, visit in (("a reload", page.reload), ("a visit", lambda: page.goto(self.address + "/impressum") and page.goto(self.address)), ("a reload", page.reload)):
+        for way, visit in (("a reload", page.reload), ("a visit", lambda: page.goto(self.address + "/robots.txt") and page.goto(self.address)), ("a reload", page.reload)):
             before, _ = visit() and now
             now = shown()
             self.expect(now[0] != before and now[1].startswith("?seed="), f"{way} after {before} shows {now}")
@@ -455,6 +455,13 @@ class Test:
             now = shown()
             page.reload()
             self.expect(shown() == now and page.url.endswith(wish), f"a reload of {wish} shows {shown()} instead of {now}")
+        page.goto(self.address + "/impressum")
+        until(page, "document.getElementById('world')?.textContent", "a planet behind the Impressum", self.patience)
+        page.click("#impressum .back")
+        self.at_home(page, "home from the Impressum opened directly")
+        now = shown()
+        away_and_back()
+        self.expect(shown() == now, f"Back after the Impressum shows {shown()} instead of {now}")
         page.goto(self.address)
         shown()
         page.click("#other")
