@@ -168,8 +168,8 @@ window.MOON = kit => {
       if (want ? p > .88 : p < .1) show();
       if (!want && p < .8) text.hidden = true;
     } else { v = 0; show(); } // show: a flight can end before its first frame
-    // most visitors never come here, so the moon exists only during the trip: one face per frame, long before it comes into view
-    if (p) do if (baked < 12) bake(); while (p === 1 && baked < 12);
+    // most visitors never come here, so the moon exists only during the trip: one face per frame, or more if the pictures are slow: all are there long before it comes into view
+    if (p) do if (baked < 12) bake(); while (baked < 12 && baked < p*60);
     else if (baked) { tex.forEach(t => gl.deleteTexture(t)); tex.length = baked = 0; }
     return p !== end;
   }

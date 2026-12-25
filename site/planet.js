@@ -8,9 +8,12 @@
 // arcs.js draws those links and handles selection. The page talks to the planet only like this:
 //   PLANET.ask(name, how)   show a place for as long as somebody points at it elsewhere, ask(null) ends it
 //   PLANET.keep(name, how)  select a place until something else is selected; how: 'always' or 'hidden', see aim() in arcs.js
+//   PLANET.explore(on)      fingers decide how far away it is, not the page
 //   PLANET.seed             number of the planet in view
+//   PLANET.distance         0 close above the ground, 1 the whole globe
 //   document events         planet:new {home}: another world, and what to call it if it is no planet
 //                           planet:show {name, by}, planet:keep {name}, planet:visit {name, event}
+//                           planet:gone: the browser took the graphics context away
 (() => {
 'use strict';
 const root = document.documentElement, canvas = document.getElementById('planet');
@@ -728,7 +731,7 @@ function settle() { // the planet has its opening position: fix the storms and t
 function dress() {
   tones = Object.entries({...WORLDS.look.u, ...world.u}).map(([k, v]) => [v.length % 3 === 0 && v.length > 3 ? k + '[0]' : k, v]);
   root.style.setProperty('--lamp', world.accent); root.style.setProperty('--sky', world.link); root.style.setProperty('--shade', world.shade || '3,7,16'); root.dataset.world = sky ? world.id + '-' + sky.id : world.id; // Earth with something bright in its sky needs the darker title, too
-  const name = document.getElementById('world'); if (name) name.textContent = sky ? world.name + ', ' + sky.name : world.name;
+  for (const e of document.querySelectorAll('.world')) e.textContent = sky ? world.name + ', ' + sky.name : world.name;
   const what = document.getElementById('what'); if (what) what.textContent = world.form; // "Every island is ..."
   const rnd = random(seed ^ 0x2545f491);
   if (sky && sky !== painted) paintSky();
@@ -853,9 +856,10 @@ function resize() {
 }
 
 /* ---------- camera ---------- */
-let time = 0, scroll = 0, look = [0, 0], aim = [0, 0], cam;
+let time = 0, scroll = 0, zoom = null, exploring = false, look = [0, 0], aim = [0, 0], cam; // zoom: set while two fingers decide how far away the planet is, not the page
+const away = () => ease(clamp(zoom ?? scroll, 0, 1));
 function camera(start) { // start: as if at the top of the page, whatever the visitor does
-  const asp = W / H, tall = clamp((1.15 - asp) / .6, 0, 1), s = start ? 0 : travel?.zoom(ease(clamp(scroll, 0, 1))) ?? ease(clamp(scroll, 0, 1));
+  const asp = W / H, tall = clamp((1.15 - asp) / .6, 0, 1), s = start ? 0 : travel?.zoom(away()) ?? away();
   if (realm) { [cam, M] = realm.camera(s, look, start); if (!start) travel?.camera(cam, asp, tall); return; }
   const d = mix(mix(1.36, 1.46, tall), mix(3.5, 5.2, tall), s), T = Math.tan(mix(.40, .46, tall));
   const limb = Math.asin(1 / d), up = mix(horizon, 0, s);
@@ -972,36 +976,46 @@ function tick(now) {
   if (running) { time += dt; if (!drag && !arcs?.held) { const k = dt*(world.spin ?? .011); M = pole ? mul3(M, rot(pole, k)) : mul3(rot(AXIS, k), M); } }
   if (!drag && (Math.abs(spin[0]) + Math.abs(spin[1]) > 1e-5)) { turn(spin[0], spin[1]); spin = [spin[0]*.94, spin[1]*.94]; }
   look = [mix(look[0], aim[0], .05), mix(look[1], aim[1], .05)];
+  if (zoom !== null && !exploring) { // back to where the page has it
+    const to = clamp(scroll, 0, 1); zoom = calm.matches || Math.abs(zoom - to) < .004 ? null : mix(zoom, to, 1 - Math.exp(-dt*6)); }
   const flying = travel?.tick(now), busy = arcs?.step(dt) | realm?.step(dt, running && !drag && !arcs?.held, arcs?.shown, arcs?.why);
   draw(); if (travel?.away) arcs?.hide(); else arcs?.place(); root.classList.add('live');
   if (running && real > 0 && slow.push(real) === 45) { // trade resolution for frame rate
     const ms = slow.sort((a, b) => a - b)[22]; slow = [];
     if (ms > 24 && scale > .45) scale *= .82; }
-  if (running || flying || busy || fade < 1 || drag || Math.abs(spin[0]) + Math.abs(spin[1]) > 1e-5) raf = requestAnimationFrame(tick);
+  if (running || flying || busy || fade < 1 || drag || zoom !== null && !exploring || Math.abs(spin[0]) + Math.abs(spin[1]) > 1e-5) raf = requestAnimationFrame(tick);
 }
 const turn = (x, y) => { if (realm) realm.turn(x, y); else M = mul3(rot([0, 1, 0], x), mul3(rot([1, 0, 0], y), M)); };
 
 /* ---------- input ---------- */
-let drag = null;
+let drag = null, spread = 0; const fingers = new Map(); // all that touch the planet, and how far the first two are apart
+const apartness = () => { const [a, b] = [...fingers.values()]; return b ? Math.hypot(a[0] - b[0], a[1] - b[1]) : 0; };
 // what forms/*.js get to work with
 const kit = {gl, canvas, small, calm, HEAD, NOISE, SLOPE, CAM, LIT, GROUND, AIR, program, buffer, copies, apart, unit, use, cubes, random, heightAt, norm, dot, mix, FSQ, attrib, target, empty, order, cross, clamp, rot, mul3, app, back, turned: d => app(M, d), get stage() { return stage; }, get world() { return world; }, get cam() { return cam; }, get size() { return [W, H]; }};
 // the flight to the moon and the Impressum there, see moon.js; null leaves the plain link
 const travel = window.MOON?.({gl, canvas, calm, small, HEAD, NOISE, FACEDIR, FSQ, CAM, program, cubemap, unit, use, mesh, empty, wake});
 // what the choice of a place needs to know, always as it is right now
-const stage = {first, tour, places, facing, face, foot: base, get moves() { return !!form?.foot; }, front: [.6, .69, .2], get cam() { return cam; }, get world() { return world; }, get links() { return form?.links; }, get texA() { return texA; }, get running() { return running; }, get drag() { return drag; }, get pointer() { return drag ? null : pointer; }, get away() { return !!travel?.away; }};
+const stage = {first, tour, places, facing, face, foot: base, get moves() { return !!form?.foot; }, front: [.6, .69, .2], get cam() { return cam; }, get world() { return world; }, get links() { return form?.links; }, get texA() { return texA; }, get running() { return running; }, get drag() { return drag; }, get pointer() { return drag ? null : pointer; }, get away() { return !!travel?.away; }, get exploring() { return exploring; }};
 const arcs = window.ARCS?.({gl, canvas, calm, stage, HEAD, CAM, program, attrib, unit, use, project, at, wake});
 canvas.addEventListener('pointerdown', e => {
-  if (drag) { dragged = true; return; } // a second finger: whatever this becomes, it is no tap
+  if (!e.button) fingers.set(e.pointerId, [e.clientX, e.clientY]); spread = apartness();
+  if (drag) { dragged = true; if (exploring) canvas.setPointerCapture(e.pointerId); return; } // a second finger: whatever this becomes, it is no tap
   if (e.button) return;
   drag = [e.clientX, e.clientY, e.pointerId]; dragged = false; spin = [0, 0]; canvas.setPointerCapture(e.pointerId); wake();
 });
 canvas.addEventListener('pointermove', e => {
+  if (fingers.has(e.pointerId)) fingers.set(e.pointerId, [e.clientX, e.clientY]);
+  if (exploring && fingers.size > 1) { // half as far apart is about three quarters of the way out to the whole globe
+    const now = apartness(); if (now && spread) zoom = clamp(zoom + Math.log(spread/now)*1.1, 0, 1); spread = now; spin = [0, 0]; wake(); return; }
   if (drag && e.pointerId !== drag[2]) return;
   pointer = e.pointerType === 'mouse' ? [e.clientX, e.clientY] : null; // a finger points at nothing until it taps
   if (drag) { const k = mix(.0011, .0042, cam ? cam.s : 0), x = (e.clientX - drag[0])*k, y = (e.clientY - drag[1])*k; if (Math.abs(x) + Math.abs(y) > k*(pointer ? 3 : 9)) dragged = true; if (dragged) { turn(x, y); spin = [x, y]; drag = [e.clientX, e.clientY, e.pointerId]; } }
   wake();
 });
-const drop = e => { if (!drag || e.pointerId !== drag[2]) return;
+const drop = e => {
+  fingers.delete(e.pointerId); spread = apartness(); if (!drag) return;
+  if (exploring && fingers.size) { const [id, at] = [...fingers][0]; drag = [...at, id]; dragged = true; return; } // one finger of a pinch stays: it goes on turning
+  if (e.pointerId !== drag[2]) return;
   const quick = !dragged && e.type === 'pointerup'; drag = null; dragged = false; if (e.type === 'pointercancel') spin = [0, 0];
   if (quick && ready && !travel?.away) { camera(); swing(); // a quick tap ends before the next frame, so look at the planet as it is now
     if (e.pointerType === 'mouse') arcs?.click(e.clientX, e.clientY, e); else arcs?.tap(e.clientX, e.clientY); }
@@ -1009,11 +1023,12 @@ const drop = e => { if (!drag || e.pointerId !== drag[2]) return;
 canvas.addEventListener('pointerup', drop); canvas.addEventListener('pointercancel', drop);
 canvas.addEventListener('pointerleave', () => { pointer = null; wake(); });
 addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !calm.matches) aim = [e.clientX/innerWidth*2 - 1, 1 - e.clientY/innerHeight*2]; }, {passive: true});
+canvas.addEventListener('wheel', e => { if (!exploring) return; e.preventDefault(); zoom = clamp(zoom + e.deltaY*.0012, 0, 1); wake(); }, {passive: false});
 const onScroll = () => { scroll = scrollY / (innerHeight * .95); wake(); };
 addEventListener('scroll', onScroll, {passive: true}); addEventListener('resize', () => { onScroll(); if (cam) { resize(); compose(); } wake(); });
 document.addEventListener('visibilitychange', () => { slow = []; if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else wake(); });
 const guide = document.getElementById('guide'); // what the planet is and its buttons: nothing to say without one
-canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); cancelAnimationFrame(raf); raf = 1; arcs?.hide(); root.classList.remove('live'); guide.hidden = true; });
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); cancelAnimationFrame(raf); raf = 1; arcs?.hide(); root.classList.remove('live'); guide.hidden = true; document.dispatchEvent(new CustomEvent('planet:gone')); });
 canvas.addEventListener('webglcontextrestored', () => location.reload());
 
 const pause = document.getElementById('pause'), other = document.getElementById('other');
@@ -1030,7 +1045,7 @@ const another = () => {
 other.addEventListener('click', () => { const s = another(); arcs?.keep(null); document.dispatchEvent(new CustomEvent('planet:keep', {detail: {name: null}})); start(s); try { const u = new URL(location.href); u.searchParams.delete('type'); u.searchParams.delete('sky'); u.searchParams.set('seed', s); history.replaceState(null, '', u); } catch {} });
 calm.addEventListener('change', () => { running = !calm.matches; showPause(); wake(); });
 guide.hidden = false; showPause(); onScroll();
-window.PLANET = {ask: (name, how) => !!arcs?.ask(name, how), keep: (name, how) => !!arcs?.keep(name, how), get seed() { return seed; }, get missing() { return ready ? places.filter(p => !p.d).map(p => p.name) : null; }};
+window.PLANET = {explore(on) { exploring = on; if (on) zoom ??= clamp(scroll, 0, 1); fingers.clear(); spread = 0; drag = null; arcs?.fresh(); wake(); }, ask: (name, how) => !!arcs?.ask(name, how), keep: (name, how) => !!arcs?.keep(name, how), get seed() { return seed; }, get distance() { return cam ? cam.s : 0; }, get missing() { return ready ? places.filter(p => !p.d).map(p => p.name) : null; }};
 // text paints first, the planet follows
 requestAnimationFrame(() => setTimeout(() => { try { start(seed, world); } catch (e) { guide.hidden = true; throw e; } }, 30));
 })();
